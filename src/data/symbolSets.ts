@@ -51,6 +51,15 @@ export const SYMBOL_SETS: Record<string, SymbolSet> = {
   ]),
 };
 
+/**
+ * For the balance game: pictures ordered from heaviest to lightest, so the
+ * scales never claim that a chick outweighs a horse.
+ */
+export const WEIGHT_CHAINS: Record<string, string[]> = {
+  animals: ['horse', 'cow', 'pig', 'goat', 'sheep', 'rabbit', 'duck', 'chicken', 'chick'],
+  fruits: ['watermelon', 'pineapple', 'pear', 'apple', 'orange', 'peach', 'lemon', 'strawberry', 'cherries'],
+};
+
 export const UI_IMAGES = {
   basket: asset('ui/basket.svg'),
   star: asset('ui/star.svg'),
@@ -58,6 +67,7 @@ export const UI_IMAGES = {
   home: asset('ui/home.svg'),
   question: asset('ui/question.svg'),
   sunflower: asset('ui/sunflower.svg'),
+  scale: asset('ui/scale.svg'),
 };
 
 export function allSymbols(): SymbolDef[] {

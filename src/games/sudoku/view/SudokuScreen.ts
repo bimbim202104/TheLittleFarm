@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { EventBus, GameEvents } from '../../../core/events';
-import { UI_IMAGES } from '../../../data/symbolSets';
 import { Engine, Screen, Vec2 } from '../../../render/engine';
-import { circle, dispose, panel, picture, roundedRect, setOpacity, text } from '../../../render/shapes';
+import { dispose, panel, picture, roundedRect, setOpacity, text } from '../../../render/shapes';
 import { Ease } from '../../../render/tween';
-import { BasketHud, hit, iconButton, pop, worldPos } from '../../../render/ui';
+import { hit, pop, worldPos } from '../../../render/ui';
 import { LevelManager, SudokuRound } from '../../../systems/levelManager';
 import { RewardManager } from '../../../systems/rewardManager';
 import { Sfx } from '../../../systems/sfx';
-import { LevelDef } from '../../../data/levels';
+import { SudokuLevel } from '../../../data/levels';
+import { GameHud, HudLayout } from '../../shared/GameHud';
 import { SudokuSession } from '../session';
 import { Cell, Line } from '../types';
 
@@ -22,20 +22,13 @@ export interface SudokuDeps {
 }
 
 /* ---------- layouts (origin at centre, y up) ---------- */
-interface Layout {
+interface Layout extends HudLayout {
   board: Vec2;
-  title: Vec2;
-  home: Vec2;
   /** tray row: centre x and y */
   tray: Vec2;
-  check: Vec2;
-  attempts: Vec2;
-  basket: Vec2;
-  basketScale: number;
 }
 
 const TRAY_CARD = 124;
-const CHECK_R = 66;
 
 /** iPad held sideways: 1024×768 – board left, basket and ✓ on the right. */
 const LANDSCAPE: Layout = {
@@ -70,8 +63,6 @@ const COLORS = {
   question: '#a33b6d',
   line: 0xffc107,
   wrong: 0xff7043,
-  checkOn: 0x43a047,
-  checkOff: 0xb0bec5,
   trayBorder: 0x9ccc65,
   traySelected: 0xff9800,
 };
@@ -120,20 +111,14 @@ export class SudokuScreen implements Screen {
 
   private cells: CellView[] = [];
   private tray: TrayItem[] = [];
-  private checkBtn = new THREE.Group();
-  private checkFill!: THREE.Mesh;
-  private attemptDots: THREE.Mesh[] = [];
-  private homeBtn!: THREE.Group;
-  private title!: THREE.Mesh;
-  private attemptsGroup = new THREE.Group();
-  private basket!: BasketHud;
+  private hud!: GameHud;
   private drag: DragState | null = null;
   private selected: TrayItem | null = null;
   private busy = false;
   private hoverCell: CellView | null = null;
   private time = 0;
 
-  constructor(private level: LevelDef, private deps: SudokuDeps) {}
+  constructor(private level: SudokuLevel, private deps: SudokuDeps) {}
 
   /* ================================================================ */
   /*  lifecycle                                                        */
@@ -142,16 +127,10 @@ export class SudokuScreen implements Screen {
   enter() {
     const { engine, bus, rewards } = this.deps;
 
-    this.homeBtn = iconButton(UI_IMAGES.home, 38);
-    this.title = text(this.level.title, { size: 36, color: '#3e6b23', stroke: '#ffffff', strokeWidth: 8 });
-
-    this.buildCheckButton();
-    this.buildAttempts();
-
-    this.basket = new BasketHud(engine.tweens, bus, rewards.total, this);
+    this.hud = new GameHud(engine, bus, rewards.total, this.level.title, this.level.maxAttempts, this);
     this.boardRoot.add(this.boardShake);
 
-    this.root.add(this.homeBtn, this.title, this.basket.root, this.boardRoot, this.trayRoot, this.checkBtn, this.fxLayer, this.dragLayer);
+    this.root.add(this.hud.root, this.boardRoot, this.trayRoot, this.hud.fx, this.fxLayer, this.dragLayer);
     this.relayout();
     void this.startRound(true);
   }
@@ -162,15 +141,10 @@ export class SudokuScreen implements Screen {
 
   /** Place everything for the current orientation (also called when the device turns). */
   relayout() {
-    if (!this.homeBtn) return;
+    if (!this.hud) return;
     const L = this.L;
-    this.homeBtn.position.set(L.home.x, L.home.y, 0);
-    this.title.position.set(L.title.x, L.title.y, 0);
-    this.basket.root.position.set(L.basket.x, L.basket.y, 0);
-    this.basket.root.scale.setScalar(L.basketScale);
+    this.hud.layout(L);
     this.boardRoot.position.set(L.board.x, L.board.y, 0);
-    this.checkBtn.position.set(L.check.x, L.check.y, 0);
-    this.attemptsGroup.position.set(L.attempts.x, L.attempts.y, 0);
     this.layoutTray();
   }
 
@@ -181,14 +155,13 @@ export class SudokuScreen implements Screen {
   }
 
   exit() {
-    this.basket.destroy();
+    this.hud.destroy();
   }
 
   update(dt: number) {
     this.time += dt;
     // gentle "breathing" on the Check button when it can be pressed
-    if (this.session?.canCheck() && !this.busy) this.checkBtn.scale.setScalar(1 + 0.04 * Math.sin(this.time * 4));
-    else this.checkBtn.scale.setScalar(1);
+    this.hud.update(dt, !!this.session?.canCheck() && !this.busy);
     // pulse highlighted lines
     this.lineLayer.children.forEach((o) => setOpacity(o, 0.55 + 0.35 * Math.sin(this.time * 5)));
     // selected tray item bobs
@@ -299,35 +272,12 @@ export class SudokuScreen implements Screen {
     this.layoutTray();
   }
 
-  private buildCheckButton() {
-    const shadow = circle(CHECK_R + 6, 0x000000, 0.15);
-    shadow.position.y = -7;
-    const ring = circle(CHECK_R + 6, 0xffffff);
-    this.checkFill = circle(CHECK_R, COLORS.checkOff);
-    const tick = text('✓', { size: 86, color: '#ffffff', weight: 900 });
-    tick.position.y = 4;
-    this.checkBtn.add(shadow, ring, this.checkFill, tick);
-  }
-
-  private buildAttempts() {
-    const g = this.attemptsGroup;
-    for (let i = 0; i < this.level.maxAttempts; i++) {
-      const dot = circle(13, 0x66bb6a);
-      dot.position.set((i - (this.level.maxAttempts - 1) / 2) * 38, 0, 0);
-      g.add(circle(17, 0xffffff).translateX(dot.position.x), dot);
-      this.attemptDots.push(dot);
-    }
-    this.root.add(g);
-  }
-
   private updateAttempts() {
-    const left = this.session.maxAttempts - this.session.wrongAttempts;
-    this.attemptDots.forEach((d, i) => ((d.material as THREE.MeshBasicMaterial).color.set(i < left ? 0x66bb6a : 0xcfd8dc)));
+    this.hud.setAttemptsLeft(this.session.maxAttempts - this.session.wrongAttempts);
   }
 
   private updateCheck() {
-    const on = this.session.canCheck();
-    (this.checkFill.material as THREE.MeshBasicMaterial).color.set(on ? COLORS.checkOn : COLORS.checkOff);
+    this.hud.setCheckEnabled(this.session.canCheck());
   }
 
   /* ================================================================ */
@@ -337,14 +287,14 @@ export class SudokuScreen implements Screen {
   pointerDown(p: Vec2, e: PointerEvent) {
     this.deps.sfx.unlock();
     if (this.drag) return; // one finger at a time
-    if (hit(this.homeBtn, 90, 90, p, 10)) {
+    if (this.hud.hitHome(p)) {
       this.deps.sfx.play('tap');
       this.deps.onHome();
       return;
     }
     if (this.busy) return;
 
-    if (hit(this.checkBtn, CHECK_R * 2, CHECK_R * 2, p, 8)) {
+    if (this.hud.hitCheck(p)) {
       if (this.session.canCheck()) void this.doCheck();
       else void this.nudgeEmptyTargets();
       return;
@@ -550,7 +500,10 @@ export class SudokuScreen implements Screen {
 
     if (outcome.feedback === 'solved') {
       this.deps.sfx.play('correct');
-      await Promise.all([this.celebrateBoard(), this.sparkles()]);
+      await Promise.all([
+        this.celebrateBoard(),
+        this.hud.sparkles(worldPos(this.boardRoot), (this.cellSize * this.round.puzzle.size) / 2 + 30),
+      ]);
       const rewardItems = await this.flyAnswersToBasket();
       this.deps.bus.emit('puzzle:solved', {
         gameId: 'sudoku',
@@ -558,7 +511,7 @@ export class SudokuScreen implements Screen {
         rewardItems,
         attemptsUsed: outcome.attempt,
       });
-      await this.banner('Giỏi quá!', '#ff8f00');
+      await this.hud.banner('Giỏi quá!', '#ff8f00', this.bannerPos());
       await this.startRound(false);
       return;
     }
@@ -573,7 +526,7 @@ export class SudokuScreen implements Screen {
       // penalty is applied by the RewardManager; the game only reports the result
       this.deps.bus.emit('puzzle:failed', { gameId: 'sudoku', levelId: this.level.id });
       await tweens.wait(0.5);
-      await this.banner('Mình thử câu khác nhé!', '#5c9ce6');
+      await this.hud.banner('Mình thử câu khác nhé!', '#5c9ce6', this.bannerPos());
       await this.startRound(false);
       return;
     }
@@ -646,82 +599,24 @@ export class SudokuScreen implements Screen {
     mat?.color.copy(gold);
   }
 
-  private async sparkles() {
-    const n = this.round.puzzle.size;
-    const radius = (this.cellSize * n) / 2 + 30;
-    const center = worldPos(this.boardRoot);
-    const jobs: Promise<void>[] = [];
-    for (let i = 0; i < 14; i++) {
-      const s = picture(i % 2 ? UI_IMAGES.sparkle : UI_IMAGES.star, 34 + (i % 3) * 12);
-      const a = (i / 14) * Math.PI * 2;
-      s.position.copy(center);
-      this.fxLayer.add(s);
-      jobs.push(
-        this.deps.engine.tweens
-          .run(
-            0.9,
-            (k) => {
-              const r = radius * (0.3 + 0.9 * k);
-              s.position.set(center.x + Math.cos(a) * r, center.y + Math.sin(a) * r, 0);
-              s.rotation.z = k * 3;
-              setOpacity(s, k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
-            },
-            { delay: (i % 4) * 0.05, owner: this },
-          )
-          .then(() => {
-            this.fxLayer.remove(s);
-            dispose(s);
-          }),
-      );
-    }
-    await Promise.all(jobs);
-  }
-
   /** The answer pictures fly in an arc into the basket. Returns their symbol ids (the reward). */
   private async flyAnswersToBasket(): Promise<string[]> {
     const ids: string[] = [];
-    const target = this.basket.target;
-    const jobs = this.session.puzzle.targets.map(async (cell, i) => {
+    const jobs = this.session.puzzle.targets.map((cell, i) => {
       const view = this.viewOf(cell);
       const sym = this.round.symbols[this.session.get(cell)!];
       ids.push(sym.id);
-      if (!view.pic) return;
+      if (!view.pic) return Promise.resolve();
       const from = worldPos(view.pic);
-      const flyer = picture(sym.image, this.cellSize * 0.74);
-      flyer.position.copy(from);
-      this.fxLayer.add(flyer);
       view.pic.visible = false;
-      await this.deps.engine.tweens.run(
-        0.8,
-        (k) => {
-          flyer.position.set(
-            from.x + (target.x - from.x) * k,
-            from.y + (target.y - from.y) * k + Math.sin(Math.PI * k) * 160,
-            0,
-          );
-          flyer.scale.setScalar(1 - 0.55 * k);
-          flyer.rotation.z = k * Math.PI * 2;
-        },
-        { ease: Ease.inOutQuad, delay: i * 0.12, owner: this },
-      );
-      this.fxLayer.remove(flyer);
-      dispose(flyer);
-      this.deps.sfx.play('reward');
+      return this.hud.flyToBasket(sym.image, from, this.cellSize * 0.74, i * 0.12, () => this.deps.sfx.play('reward'));
     });
     await Promise.all(jobs);
     return ids;
   }
 
-  private async banner(msg: string, color: string) {
-    const t = text(msg, { size: 64, color: '#ffffff', stroke: color, strokeWidth: 14, maxWidth: this.deps.engine.portrait ? 680 : 820 });
+  private bannerPos(): Vec2 {
     const L = this.L;
-    t.position.set(this.deps.engine.portrait ? 0 : L.board.x + 60, L.board.y, 0);
-    this.fxLayer.add(t);
-    const base = t.scale.x;
-    await this.deps.engine.tweens.run(0.45, (k) => t.scale.setScalar(base * k), { ease: Ease.outBack, owner: this });
-    await this.deps.engine.tweens.wait(0.8);
-    await this.deps.engine.tweens.run(0.25, (k) => setOpacity(t, 1 - k), { owner: this });
-    this.fxLayer.remove(t);
-    dispose(t);
+    return { x: this.deps.engine.portrait ? 0 : L.board.x + 60, y: L.board.y };
   }
 }

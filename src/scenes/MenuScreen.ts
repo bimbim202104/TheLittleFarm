@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { EventBus, GameEvents } from '../core/events';
-import { LevelDef } from '../data/levels';
-import { SYMBOL_SETS, UI_IMAGES } from '../data/symbolSets';
+import { BalanceLevel, LevelDef, SudokuLevel } from '../data/levels';
+import { SYMBOL_SETS, UI_IMAGES, WEIGHT_CHAINS, findSymbol } from '../data/symbolSets';
+import { COMPACT_SCALE, ScaleView } from '../games/balance/view/ScaleView';
 import { Engine, Screen, Vec2 } from '../render/engine';
 import { panel, picture, roundedRect, setOpacity, text } from '../render/shapes';
 import { Ease } from '../render/tween';
@@ -39,7 +40,7 @@ export class MenuScreen implements Screen {
     const { engine, bus, rewards, levels } = this.deps;
     this.flower = picture(UI_IMAGES.sunflower, 84);
     this.title = text('The Little Farm', { size: 64, color: '#ffffff', stroke: '#5d8a2f', strokeWidth: 14 });
-    this.sub = text('Sudoku hình – Tìm hình còn thiếu', { size: 28, color: '#3e6b23', weight: 800 });
+    this.sub = text('Sudoku hình & Cân thăng bằng', { size: 28, color: '#3e6b23', weight: 800 });
     this.root.add(this.flower, this.title, this.sub);
 
     this.basket = new BasketHud(engine.tweens, bus, rewards.total, this);
@@ -57,8 +58,9 @@ export class MenuScreen implements Screen {
 
     // entrance
     this.cards.forEach((c, i) => {
+      const target = c.group.userData.baseScale ?? 1;
       c.group.scale.setScalar(0.01);
-      void engine.tweens.run(0.45, (k) => c.group.scale.setScalar(Math.max(0.01, k)), { ease: Ease.outBack, delay: 0.08 * i, owner: this });
+      void engine.tweens.run(0.45, (k) => c.group.scale.setScalar(Math.max(0.01, k * target)), { ease: Ease.outBack, delay: 0.06 * i, owner: this });
     });
   }
 
@@ -76,7 +78,7 @@ export class MenuScreen implements Screen {
       this.sub.position.set(0, 358, 0);
       this.basket.root.position.set(312, 440, 0);
       this.basket.root.scale.setScalar(0.52);
-      this.credit.position.set(0, -480, 0);
+      this.credit.position.set(0, -496, 0);
     } else {
       this.flower.position.set(-300, 300, 0);
       this.title.position.set(0, 305, 0);
@@ -86,14 +88,17 @@ export class MenuScreen implements Screen {
       this.credit.position.set(0, -360, 0);
     }
     const n = this.cards.length;
-    const cols = portrait ? 2 : n;
+    const cols = portrait ? 2 : n <= 4 ? n : 3;
     const rows = Math.ceil(n / cols);
+    // shrink cards so the grid fits under the title
+    const area = portrait ? { w: 720, h: 740, cy: -88 } : { w: 980, h: 560, cy: -70 };
+    const k = Math.min(1, area.w / (cols * (CARD_W + 30)), area.h / (rows * (CARD_H + 30)));
     this.cards.forEach((c, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const x = (col - (cols - 1) / 2) * (CARD_W + 30);
-      const y = portrait ? 120 - (row - (rows - 1) / 2) * (CARD_H + 34) - 155 : -20;
-      c.group.position.set(x, y, 0);
+      c.group.scale.setScalar(k);
+      c.group.userData.baseScale = k;
+      c.group.position.set((col - (cols - 1) / 2) * (CARD_W + 30) * k, area.cy - (row - (rows - 1) / 2) * (CARD_H + 30) * k, 0);
     });
   }
 
@@ -101,7 +106,37 @@ export class MenuScreen implements Screen {
     const g = new THREE.Group();
     g.add(panel(CARD_W, CARD_H, 28, 0xffffff, 0x9ccc65, 8));
 
-    // mini board preview
+    const preview = level.gameId === 'sudoku' ? this.sudokuPreview(level) : this.balancePreview(level);
+    preview.position.set(0, 46, 0);
+    g.add(preview);
+
+    const title = text(level.title, { size: 30, color: '#3e6b23', maxWidth: CARD_W - 20 });
+    title.position.set(0, -60, 0);
+    const sub = text(level.subtitle, { size: 17, color: '#6d8b58', weight: 700, maxWidth: CARD_W - 24 });
+    sub.position.set(0, -94, 0);
+    const solved = this.deps.levels.progressOf(level.id).solved;
+    const star = picture(UI_IMAGES.star, 26);
+    star.position.set(-22, -124, 0);
+    const count = text(String(solved), { size: 22, color: '#ff8f00' });
+    count.position.set(14, -124, 0);
+    g.add(title, sub, star, count);
+    return g;
+  }
+
+  /** Mini scale: 1 big item = 2 smaller ones. */
+  private balancePreview(level: BalanceLevel): THREE.Group {
+    const chain = WEIGHT_CHAINS[level.chains[0]];
+    const sv = new ScaleView(COMPACT_SCALE);
+    sv.setItems('left', findSymbol(chain[1])!.image, 1);
+    sv.setItems('right', findSymbol(chain[3])!.image, 2);
+    sv.root.scale.setScalar(0.68);
+    sv.root.position.y = -70;
+    const g = new THREE.Group();
+    g.add(sv.root);
+    return g;
+  }
+
+  private sudokuPreview(level: SudokuLevel): THREE.Group {
     const n = level.sudoku.size;
     const preview = new THREE.Group();
     const cs = 132 / n;
@@ -126,26 +161,13 @@ export class MenuScreen implements Screen {
           preview.add(pic);
         }
       }
-    preview.position.set(0, 46, 0);
-    g.add(preview);
-
-    const title = text(level.title, { size: 30, color: '#3e6b23', maxWidth: CARD_W - 20 });
-    title.position.set(0, -60, 0);
-    const sub = text(level.subtitle, { size: 17, color: '#6d8b58', weight: 700, maxWidth: CARD_W - 24 });
-    sub.position.set(0, -94, 0);
-    const solved = this.deps.levels.progressOf(level.id).solved;
-    const star = picture(UI_IMAGES.star, 26);
-    star.position.set(-22, -124, 0);
-    const count = text(String(solved), { size: 22, color: '#ff8f00' });
-    count.position.set(14, -124, 0);
-    g.add(title, sub, star, count);
-    return g;
+    return preview;
   }
 
   pointerDown(p: Vec2) {
     this.deps.sfx.unlock();
     if (this.busy) return;
-    const card = this.cards.find((c) => hit(c.group, CARD_W, CARD_H, p, 6));
+    const card = this.cards.find((c) => hit(c.group, CARD_W, CARD_H, p, 4));
     if (!card) return;
     this.busy = true;
     this.deps.sfx.play('tap');

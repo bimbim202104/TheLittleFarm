@@ -1,14 +1,9 @@
 import { validate, ValidationResult } from './validator';
 import { Cell, Grid, Puzzle, emptyGrid } from './types';
+import { Attempts, Feedback } from '../shared/attempts';
 
-/**
- * Feedback after a wrong Check, by attempt number:
- *   1 → 'shake'      board shakes, wrong pictures wobble (answers are kept)
- *   2 → 'highlight'  + rows/columns to look at again are highlighted
- *   3 → 'failed'     round over: penalty, then a new puzzle
- * The correct answer is never revealed.
- */
-export type Feedback = 'solved' | 'shake' | 'highlight' | 'failed';
+export type { Feedback };
+/** For Sudoku, 'highlight' marks the rows / columns to look at again. */
 export type SessionStatus = 'playing' | 'solved' | 'failed';
 
 export interface CheckOutcome {
@@ -21,10 +16,15 @@ export interface CheckOutcome {
 export class SudokuSession {
   readonly entries: Grid;
   status: SessionStatus = 'playing';
-  wrongAttempts = 0;
+  private attempts: Attempts;
 
   constructor(readonly puzzle: Puzzle, readonly maxAttempts = 3) {
     this.entries = emptyGrid(puzzle.size);
+    this.attempts = new Attempts(maxAttempts);
+  }
+
+  get wrongAttempts(): number {
+    return this.attempts.wrong;
   }
 
   isTarget(cell: Cell): boolean {
@@ -50,18 +50,10 @@ export class SudokuSession {
   check(): CheckOutcome {
     if (!this.canCheck()) throw new Error('check() called before all target cells are filled');
     const result = validate(this.puzzle, this.entries);
-    if (result.correct) {
-      this.status = 'solved';
-      return { feedback: 'solved', attempt: this.wrongAttempts + 1, attemptsLeft: this.maxAttempts - this.wrongAttempts, result };
-    }
-    this.wrongAttempts++;
-    const left = this.maxAttempts - this.wrongAttempts;
-    let feedback: Feedback;
-    if (left <= 0) {
-      this.status = 'failed';
-      feedback = 'failed';
-    } else feedback = this.wrongAttempts === 1 ? 'shake' : 'highlight';
-    return { feedback, attempt: this.wrongAttempts, attemptsLeft: Math.max(0, left), result };
+    const feedback = this.attempts.register(result.correct);
+    if (feedback === 'solved') this.status = 'solved';
+    if (feedback === 'failed') this.status = 'failed';
+    return { feedback, attempt: this.attempts.wrong + (feedback === 'solved' ? 1 : 0), attemptsLeft: this.attempts.left, result };
   }
 
   /** Symbols placed in target cells (used as the reward: they "fly into the basket"). */

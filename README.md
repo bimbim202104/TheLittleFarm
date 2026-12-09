@@ -3,7 +3,7 @@
 Game giáo dục cho trẻ 5–10 tuổi: rèn tư duy logic qua các trò chơi trong một nông trại nhỏ.
 Chạy **trực tiếp trên trình duyệt**, không cần cài đặt, trên iPad cầm ngang hay cầm dọc đều được (bố cục tự đổi khi xoay máy). Công nghệ: **three.js + TypeScript + Vite**.
 
-Giai đoạn hiện tại: **Picture Sudoku** (Sudoku bằng hình).
+Hiện có 2 mini-game: **Picture Sudoku** (Sudoku bằng hình) và **Cân thăng bằng**.
 
 | Cấp độ | Bảng | Kiểu đề |
 |---|---|---|
@@ -11,6 +11,8 @@ Giai đoạn hiện tại: **Picture Sudoku** (Sudoku bằng hình).
 | 9 ô – Dễ | 3×3, 3 hình | Một dấu **?** (giống sách), đọc ngay từ hàng/cột |
 | 9 ô – Suy luận | 3×3, 3 hình | Một dấu **?**, phải suy ra ô khác trước (2 bước) |
 | 9 ô – Điền hết | 3×3, 3 hình | Điền 3–5 ô trống rồi mới kiểm tra |
+| Cân – Dễ | 1–2 cân gợi ý | "1 🐄 = 2 🐖" → 1 🐄 bằng mấy 🐖 / 🐑? (đáp án 2–4) |
+| Cân – Suy luận | 2–3 cân gợi ý, xáo trộn | Phải nối 2–3 cân với nhau (đáp án 2–8) |
 
 ## Chạy thử
 
@@ -36,6 +38,16 @@ Trên iPad: mở link bằng Safari → *Chia sẻ → Thêm vào MH chính* đ�
   3. Sai lần 3: bảng rung, giỏ mất 1 trái (nếu có), chuyển sang **đề mới**. Không khoá, không hiện đáp án.
 - Đúng: viền bảng sáng vàng, sao bay, hình đáp án bay vào giỏ, giỏ +1, sang đề mới.
 
+### Cân thăng bằng
+
+- Bên trái cân hỏi có 1 con vật/trái cây; bé **chạm** (hoặc kéo) hình ở khay để bỏ lên đĩa phải, nút **−** hoặc chạm vào đĩa để bớt.
+  Số lượng hiện bên cạnh đĩa để bé tập đếm.
+- **Cân không nghiêng khi đang bỏ hình** – chỉ khi bấm ✓ cân mới nghiêng (bé phải suy luận, không thử mò).
+- Sai: cân nghiêng về phía nặng hơn và rung (bé biết là thiếu hay thừa). Sai lần 2: **viền vàng các cân gợi ý cần dùng**.
+  Sai lần 3: trừ 1 trái trong giỏ, sang câu mới – giống hệt Sudoku (dùng chung `games/shared/attempts.ts`).
+- Đề sinh tự động: chuỗi vật từ nặng → nhẹ (ngựa > bò > heo …, dưa hấu > dứa > lê …), tỉ lệ 2 hoặc 3 giữa hai vật kề nhau,
+  nên không bao giờ có cân vô lý kiểu "1 con bò = 1 con vịt". Test kiểm tra đáp án luôn suy ra được **chỉ từ các cân gợi ý**.
+
 ## Kiến trúc
 
 ```
@@ -48,6 +60,8 @@ src/
     validator.ts     tìm ô sai + hàng/cột cần gợi ý
     session.ts       trạng thái 1 lượt chơi: 3 lần thử, đúng/sai/thua
     view/SudokuScreen.ts   ── phần hiển thị three.js, kéo thả, hiệu ứng ──
+  games/balance/   types.ts, generator.ts, session.ts (logic) + view/ScaleView.ts (vẽ cân), view/BalanceScreen.ts
+  games/shared/    attempts.ts (luật 3 lần thử), GameHud.ts (nút về nhà, giỏ, nút ✓, chấm lượt, hiệu ứng thưởng)
   systems/         rewardManager.ts (giỏ / kho đồ), levelManager.ts (chọn đề, chống lặp, tiến trình), sfx.ts
   render/          engine.ts (camera 1024×768 / 768×1024 co giãn theo chiều máy, pointer events), shapes.ts, tween.ts, ui.ts
   data/            levels.ts (cấu hình cấp độ), symbolSets.ts (bộ hình: trái cây, rau củ, con vật)
@@ -67,11 +81,11 @@ Nguyên tắc:
 4. **Ưu tiên iPad.** Pointer Events (chuột, cảm ứng, bút), hình được nhấc lên trên ngón tay khi kéo,
    vùng chạm rộng, chặn zoom/cuộn trang. Có 2 bố cục: ngang 1024×768 và dọc 768×1024, tự đổi khi xoay máy.
 
-### Thêm mini-game mới (vd. Cân thăng bằng)
+### Thêm mini-game mới (Cân thăng bằng đã làm theo đúng các bước này)
 
-1. Logic thuần trong `src/games/balance/` (sinh đề, chấm điểm) + test.
-2. Một `Screen` trong `src/games/balance/view/`.
-3. Thêm cấp độ vào `data/levels.ts` với `gameId: 'balance'`, và rẽ nhánh theo `gameId` trong `main.ts`.
+1. Logic thuần trong `src/games/<tên>/` (sinh đề, chấm điểm, dùng `Attempts`) + test.
+2. Một `Screen` trong `src/games/<tên>/view/`, dùng `GameHud` cho phần giao diện chung.
+3. Thêm cấp độ vào `data/levels.ts` với `gameId` mới, và rẽ nhánh theo `gameId` trong `main.ts`.
 4. Khi thắng/thua, phát `puzzle:solved` / `puzzle:failed` – giỏ và tiến trình tự hoạt động.
 
 ## Bản quyền hình ảnh

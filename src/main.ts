@@ -8,6 +8,7 @@ import { RewardManager } from './systems/rewardManager';
 import { Sfx } from './systems/sfx';
 import { MenuScreen } from './scenes/MenuScreen';
 import { SudokuScreen } from './games/sudoku/view/SudokuScreen';
+import { BalanceScreen } from './games/balance/view/BalanceScreen';
 import { LevelDef } from './data/levels';
 
 /*
@@ -28,8 +29,13 @@ function showMenu() {
 }
 
 function play(level: LevelDef) {
-  // later: switch on level.gameId to start other mini-games (balance scale, …)
-  engine.setScreen(new SudokuScreen(level, { engine, bus, levels, rewards, sfx, onHome: showMenu }));
+  const deps = { engine, bus, levels, rewards, sfx, onHome: showMenu };
+  switch (level.gameId) {
+    case 'sudoku':
+      return engine.setScreen(new SudokuScreen(level, deps));
+    case 'balance':
+      return engine.setScreen(new BalanceScreen(level, deps));
+  }
 }
 
 showMenu();
