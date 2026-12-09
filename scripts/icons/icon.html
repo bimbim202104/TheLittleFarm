@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- App icon source. Rendered to PNG by scripts/icons/make-icons.cjs.
+     ?pad=1 draws the "maskable" variant (artwork kept inside the safe circle). -->
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;width:512px;height:512px;overflow:hidden}
+  .icon{position:relative;width:512px;height:512px;overflow:hidden;
+    background:linear-gradient(#a9e2ff 0%,#d9f3ff 62%,#d9f3ff 100%)}
+  .hill{position:absolute;border-radius:50%}
+  .h1{width:760px;height:420px;left:-200px;top:330px;background:#9bd873}
+  .h2{width:700px;height:400px;left:120px;top:350px;background:#86cc5e}
+  img{position:absolute}
+  .art{position:absolute;inset:0;transform-origin:50% 55%}
+  .pad .art{transform:scale(.78)}
+</style></head><body>
+<div class="icon" id="icon">
+  <div class="hill h1"></div><div class="hill h2"></div>
+  <div class="art">
+    <img src="../../src/assets/ui/sun.svg" style="width:120px;left:362px;top:34px">
+    <img src="../../src/assets/ui/basket.svg" style="width:340px;left:86px;top:178px">
+    <img src="../../src/assets/fruits/banana.svg" style="width:150px;left:236px;top:150px;transform:rotate(22deg)">
+    <img src="../../src/assets/fruits/apple.svg" style="width:156px;left:112px;top:168px;transform:rotate(-12deg)">
+    <img src="../../src/assets/fruits/orange.svg" style="width:146px;left:218px;top:196px">
+    <img src="../../src/assets/fruits/strawberry.svg" style="width:96px;left:168px;top:246px;transform:rotate(-8deg)">
+  </div>
+</div>
+<script>if (location.search.includes('pad=1')) document.getElementById('icon').classList.add('pad');</script>
+</body></html>

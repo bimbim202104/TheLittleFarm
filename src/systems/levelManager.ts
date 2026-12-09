@@ -1,13 +1,22 @@
 import { createRng, Rng } from '../core/rng';
 import { EventBus, GameEvents } from '../core/events';
 import { KeyValueStore } from '../core/storage';
-import { LEVELS, LevelDef } from '../data/levels';
-import { SYMBOL_SETS, SymbolDef } from '../data/symbolSets';
+import { BalanceLevel, LEVELS, LevelDef, SudokuLevel } from '../data/levels';
+import { SYMBOL_SETS, SymbolDef, WEIGHT_CHAINS, findSymbol } from '../data/symbolSets';
 import { generatePuzzle } from '../games/sudoku/generator';
 import { Puzzle } from '../games/sudoku/types';
+import { generateBalance } from '../games/balance/generator';
+import { BalancePuzzle } from '../games/balance/types';
+
+export interface BalanceRound {
+  level: BalanceLevel;
+  puzzle: BalancePuzzle;
+  /** items[i] is the picture for chain item i (heaviest first) */
+  items: SymbolDef[];
+}
 
 export interface SudokuRound {
-  level: LevelDef;
+  level: SudokuLevel;
   puzzle: Puzzle;
   /** symbols[i] is the picture for symbol index i */
   symbols: SymbolDef[];
@@ -38,7 +47,22 @@ export class LevelManager {
     return this.progress[levelId] ?? { solved: 0, failed: 0 };
   }
 
-  nextRound(level: LevelDef): SudokuRound {
+  nextBalanceRound(level: BalanceLevel): BalanceRound {
+    const recent = this.recentKeys.get(level.id) ?? [];
+    const puzzle = generateBalance(level.balance, { rng: this.rng, avoid: new Set(recent) });
+    recent.push(puzzle.key);
+    this.recentKeys.set(level.id, recent.slice(-30));
+    // pick k pictures from a chain, keeping heavy → light order
+    const chain = WEIGHT_CHAINS[this.rng.pick(level.chains)];
+    const k = puzzle.weights.length;
+    const idx = this.rng
+      .shuffle(chain.map((_, i) => i))
+      .slice(0, k)
+      .sort((a, b) => a - b);
+    return { level, puzzle, items: idx.map((i) => findSymbol(chain[i])!) };
+  }
+
+  nextRound(level: SudokuLevel): SudokuRound {
     const recent = this.recentKeys.get(level.id) ?? [];
     const puzzle = generatePuzzle(level.sudoku, { rng: this.rng, avoid: new Set(recent) });
     recent.push(puzzle.key);

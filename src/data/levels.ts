@@ -1,8 +1,9 @@
 import { SudokuConfig } from '../games/sudoku/types';
+import { BalanceConfig } from '../games/balance/types';
 
 /**
  * Level definitions are data. Adding a level (or a 4×4 board) means adding an
- * entry here – no new game code.
+ * entry here – no new game code. `gameId` says which mini-game plays it.
  */
 export interface SudokuLevel {
   id: string;
@@ -15,7 +16,18 @@ export interface SudokuLevel {
   maxAttempts: number;
 }
 
-export type LevelDef = SudokuLevel; // later: | BalanceLevel | ...
+export interface BalanceLevel {
+  id: string;
+  gameId: 'balance';
+  title: string;
+  subtitle: string;
+  /** chains from data/symbolSets.ts (items ordered heaviest → lightest) */
+  chains: string[];
+  balance: BalanceConfig;
+  maxAttempts: number;
+}
+
+export type LevelDef = SudokuLevel | BalanceLevel;
 
 export const LEVELS: LevelDef[] = [
   {
@@ -52,6 +64,24 @@ export const LEVELS: LevelDef[] = [
     subtitle: 'Điền tất cả ô trống',
     symbolSets: ['fruits', 'vegetables', 'animals'],
     sudoku: { size: 3, mode: 'fill_all', blanks: [3, 5] },
+    maxAttempts: 3,
+  },
+  {
+    id: 'balance-1',
+    gameId: 'balance',
+    title: 'Cân – Dễ',
+    subtitle: '2 cân, 3 câu',
+    chains: ['animals', 'fruits'],
+    balance: { clues: 2, ratios: [1, 2], derived: 1, maxAnswer: 4, maxPerPan: 4 },
+    maxAttempts: 3,
+  },
+  {
+    id: 'balance-2',
+    gameId: 'balance',
+    title: 'Cân thăng bằng',
+    subtitle: '3 cân, 5 câu (như sách)',
+    chains: ['animals', 'fruits'],
+    balance: { clues: 3, ratios: [1, 2, 3], derived: 2, maxAnswer: 9, maxPerPan: 4 },
     maxAttempts: 3,
   },
 ];

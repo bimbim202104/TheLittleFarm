@@ -5,7 +5,9 @@ import { countSolutions, forEachSolution, isConsistent, propagate, stepsToSolve 
 import { validate } from '../src/games/sudoku/validator';
 import { SudokuSession } from '../src/games/sudoku/session';
 import { Grid, Puzzle, SudokuConfig, emptyGrid } from '../src/games/sudoku/types';
-import { LEVELS } from '../src/data/levels';
+import { LEVELS as ALL_LEVELS, SudokuLevel } from '../src/data/levels';
+
+const LEVELS = ALL_LEVELS.filter((l): l is SudokuLevel => l.gameId === 'sudoku');
 
 const isLatin = (g: number[][]) => {
   const n = g.length;

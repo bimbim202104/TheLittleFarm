@@ -8,6 +8,7 @@ import { RewardManager } from './systems/rewardManager';
 import { Sfx } from './systems/sfx';
 import { MenuScreen } from './scenes/MenuScreen';
 import { SudokuScreen } from './games/sudoku/view/SudokuScreen';
+import { BalanceScreen } from './games/balance/view/BalanceScreen';
 import { LevelDef } from './data/levels';
 
 /*
@@ -17,7 +18,11 @@ import { LevelDef } from './data/levels';
 const store = createStore();
 const rewards = new RewardManager(bus, store);
 const levels = new LevelManager(bus, store);
-const sfx = new Sfx();
+const sfx = new Sfx(store);
+// a fruit leaving the basket (3rd wrong try) gets its own little sound
+bus.on('inventory:changed', (e) => {
+  if (e.delta < 0) setTimeout(() => sfx.play('lose'), 300);
+});
 const engine = new Engine(document.getElementById('app')!);
 engine.whenUserInteracts(() => sfx.unlock());
 
@@ -28,8 +33,13 @@ function showMenu() {
 }
 
 function play(level: LevelDef) {
-  // later: switch on level.gameId to start other mini-games (balance scale, …)
-  engine.setScreen(new SudokuScreen(level, { engine, bus, levels, rewards, sfx, onHome: showMenu }));
+  const deps = { engine, bus, levels, rewards, sfx, onHome: showMenu };
+  switch (level.gameId) {
+    case 'sudoku':
+      return engine.setScreen(new SudokuScreen(level, deps));
+    case 'balance':
+      return engine.setScreen(new BalanceScreen(level, deps));
+  }
 }
 
 showMenu();
