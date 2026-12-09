@@ -1,8 +1,10 @@
 import type { KeyValueStore } from '../core/storage';
+import { MUSIC_TRACKS } from '../data/music';
 
 /**
- * All sound for the game, synthesized with Web Audio (no audio files, no
- * licensing) plus the browser's own Vietnamese voice for short spoken lines.
+ * All sound for the game: effects synthesized with Web Audio, background
+ * music streamed from CC0 tracks (data/music.ts), and the device's own
+ * Vietnamese voice for short spoken lines.
  * Games only call play()/say()/sayNumber(); swapping in real recordings later
  * means changing only this module.
  */
@@ -39,16 +41,8 @@ const NUMBER_WORDS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', '
 /** C major pentatonic, used for every melodic bit so everything sounds "in tune" together. */
 const PENTA = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
-/** A cheerful 8-bar loop (indices into PENTA, -1 = rest), two eighth notes per beat. */
-const MELODY = [
-  5, -1, 7, 5, 4, -1, 2, -1, 3, 4, 5, -1, 4, -1, -1, -1,
-  5, -1, 7, 8, 7, -1, 5, -1, 4, 3, 2, -1, 3, -1, -1, -1,
-  2, -1, 3, 4, 5, -1, 7, -1, 8, 7, 5, -1, 4, -1, 5, -1,
-  7, -1, 5, 4, 3, -1, 2, -1, 4, 3, 2, -1, 0, -1, -1, -1,
-];
-/** bass root per bar (Hz) */
-const BASS = [130.81, 98.0, 110.0, 98.0, 130.81, 87.31, 98.0, 130.81];
-const BPM = 104;
+/** Music volume under the effects (tracks are normalised to -20 LUFS). */
+const MUSIC_LEVEL = 0.45;
 
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -56,9 +50,9 @@ export class Sfx {
   private fx!: GainNode;
   private music!: GainNode;
   private noise!: AudioBuffer;
-  private musicTimer: number | null = null;
-  private nextNoteTime = 0;
-  private step = 0;
+  private audio: HTMLAudioElement | null = null;
+  private order: number[] = [];
+  private trackPos = 0;
   private voice: SpeechSynthesisVoice | null = null;
   private lastSay = '';
 
@@ -73,8 +67,13 @@ export class Sfx {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         if (!this.ctx) return;
-        if (document.hidden) void this.ctx.suspend();
-        else void this.ctx.resume();
+        if (document.hidden) {
+          void this.ctx.suspend();
+          this.audio?.pause();
+        } else {
+          void this.ctx.resume();
+          this.syncMusic();
+        }
       });
     }
   }
@@ -94,7 +93,7 @@ export class Sfx {
         this.fx.gain.value = 0.9;
         this.fx.connect(this.master);
         this.music = ctx.createGain();
-        this.music.gain.value = this.musicOn ? 0.32 : 0;
+        this.music.gain.value = MUSIC_LEVEL;
         this.music.connect(this.master);
         this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const d = this.noise.getChannelData(0);
@@ -107,7 +106,7 @@ export class Sfx {
         }
       }
       if (this.ctx.state === 'suspended') void this.ctx.resume();
-      this.startMusic();
+      this.syncMusic();
     } catch {
       this.ctx = null;
     }
@@ -126,8 +125,8 @@ export class Sfx {
     if (this.ctx) {
       const t = this.ctx.currentTime;
       this.master.gain.setTargetAtTime(this.soundOn ? 1 : 0, t, 0.05);
-      this.music.gain.setTargetAtTime(this.musicOn ? 0.32 : 0, t, 0.1);
     }
+    this.syncMusic();
     if (!this.soundOn && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     return this.mode;
   }
@@ -263,34 +262,44 @@ export class Sfx {
   /*  background music                                             */
   /* ------------------------------------------------------------ */
 
-  private startMusic() {
-    if (this.musicTimer != null || !this.ctx) return;
-    this.nextNoteTime = this.ctx.currentTime + 0.3;
-    this.musicTimer = window.setInterval(() => this.scheduleMusic(), 50);
+  /** Play or pause the music to match the settings (starts the playlist the first time). */
+  private syncMusic() {
+    const want = !!this.ctx && this.soundOn && this.musicOn && !(typeof document !== 'undefined' && document.hidden);
+    if (!want) {
+      this.audio?.pause();
+      return;
+    }
+    if (!this.audio) this.createPlayer();
+    void this.audio!.play().catch(() => {
+      /* not allowed yet: the next tap calls unlock() again */
+    });
   }
 
-  private scheduleMusic() {
-    const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running') return;
-    const eighth = 60 / BPM / 2;
-    // after a long pause (tab hidden), jump to now instead of playing a burst
-    if (this.nextNoteTime < ctx.currentTime - 0.2) this.nextNoteTime = ctx.currentTime + 0.05;
-    while (this.nextNoteTime < ctx.currentTime + 0.25) {
-      const t = this.nextNoteTime;
-      const s = this.step % MELODY.length;
-      const bar = Math.floor(s / 8);
-      const note = MELODY[s];
-      if (this.musicOn) {
-        if (note >= 0) this.marimba(PENTA[note], t, 0.5, 0.16);
-        if (s % 8 === 0) this.marimba(BASS[bar], t, 0.9, 0.22);
-        if (s % 8 === 4) this.marimba(BASS[bar] * 1.5, t, 0.6, 0.14);
-        if (s % 2 === 1) this.noiseBurst(t, 0.03, 0.025, 6000, this.music);
-        // every second time round, a little bird chirps
-        if (s === 30 && Math.floor(this.step / MELODY.length) % 2 === 1) this.chirp(t);
-      }
-      this.nextNoteTime += eighth;
-      this.step++;
+  private createPlayer() {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    (audio as any).playsInline = true;
+    // shuffled playlist; it keeps playing across screens
+    this.order = MUSIC_TRACKS.map((_, i) => i).sort(() => Math.random() - 0.5);
+    this.trackPos = 0;
+    audio.src = MUSIC_TRACKS[this.order[0]].url;
+    audio.addEventListener('ended', () => {
+      this.trackPos = (this.trackPos + 1) % this.order.length;
+      audio.src = MUSIC_TRACKS[this.order[this.trackPos]].url;
+      this.syncMusic();
+    });
+    try {
+      // route through Web Audio so it can be ducked (iOS ignores audio.volume)
+      this.ctx!.createMediaElementSource(audio).connect(this.music);
+    } catch {
+      audio.volume = MUSIC_LEVEL;
     }
+    this.audio = audio;
+  }
+
+  /** Name of the track that is playing (for the credits / debugging). */
+  get currentTrack() {
+    return this.audio ? MUSIC_TRACKS[this.order[this.trackPos]] : null;
   }
 
   private duckMusic(seconds: number) {
@@ -298,8 +307,8 @@ export class Sfx {
     const t = this.ctx.currentTime;
     const g = this.music.gain;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(0.1, t, 0.05);
-    g.setTargetAtTime(0.32, t + seconds, 0.4);
+    g.setTargetAtTime(MUSIC_LEVEL * 0.3, t, 0.05);
+    g.setTargetAtTime(MUSIC_LEVEL, t + seconds, 0.4);
   }
 
   /* ------------------------------------------------------------ */
@@ -331,12 +340,6 @@ export class Sfx {
     this.tone(freq * 2.76, dur * 0.4, at, 'sine', vol * 0.25);
   }
 
-  /** Soft wooden marimba for the music. */
-  private marimba(freq: number, at: number, dur: number, vol: number) {
-    this.tone(freq, dur, at, 'sine', vol, undefined, this.music);
-    this.tone(freq * 4, dur * 0.15, at, 'sine', vol * 0.18, undefined, this.music);
-  }
-
   private wobbly(freq: number, dur: number, at: number, vol: number, slideTo = freq * 0.6) {
     const ctx = this.ctx!;
     const osc = ctx.createOscillator();
@@ -353,10 +356,6 @@ export class Sfx {
     lfo.start(at);
     osc.stop(at + dur + 0.05);
     lfo.stop(at + dur + 0.05);
-  }
-
-  private chirp(at: number) {
-    for (let i = 0; i < 3; i++) this.tone(2800, 0.07, at + i * 0.11, 'sine', 0.05, 4200, this.music);
   }
 
   private kick(at: number) {

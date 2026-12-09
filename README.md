@@ -55,8 +55,14 @@ rồi chạy `node scripts/icons/make-icons.cjs`.
 
 ### Âm thanh
 
-- Tất cả âm thanh được tổng hợp bằng Web Audio trong `systems/sfx.ts`: không có file âm thanh, không lo bản quyền.
-  - Nhạc nền marimba vui tươi, có tiếng chim hót.
+- **Nhạc nền**: 4 bản nhạc **CC0** (public domain, dùng tự do) lấy từ OpenGameArt.org, phát ngẫu nhiên nối tiếp nhau
+  và vẫn phát tiếp khi chuyển màn. Nhạc được nén mono 64 kbps và chuẩn hoá âm lượng (`src/assets/music/`, danh sách ở `data/music.ts`).
+  Nhạc được phát trực tuyến (streaming) nên game vẫn mở nhanh.
+  - *Apple Cider* – Zane Little Music
+  - *Gone Fishin'* – Memoraphile
+  - *Children's Game Music 1 – Picnic* – heartade
+  - *Fields of Cabbage* – ARoachIFoundOnMyPillow
+- **Tiếng hiệu ứng** được tạo trong trình duyệt bằng Web Audio (`systems/sfx.ts`):
   - Tiếng nhấc và thả hình, tiếng "pop" khi điền số. Mỗi số 1–9 có một nốt riêng, số càng lớn nốt càng cao.
   - Kèn chiến thắng khi đúng, tiếng "boing" khi sai, chuông lấp lánh khi có gợi ý, tiếng "vèo" khi hình bay vào giỏ và tiếng "keng" khi rơi vào giỏ.
   - Nhạc tự nhỏ lại khi có tiếng hiệu ứng lớn hoặc giọng nói.
