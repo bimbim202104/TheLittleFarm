@@ -66,12 +66,23 @@ rồi chạy `node scripts/icons/make-icons.cjs`.
   - Tiếng nhấc và thả hình, tiếng "pop" khi điền số. Mỗi số 1–9 có một nốt riêng, số càng lớn nốt càng cao.
   - Kèn chiến thắng khi đúng, tiếng "boing" khi sai, chuông lấp lánh khi có gợi ý, tiếng "vèo" khi hình bay vào giỏ và tiếng "keng" khi rơi vào giỏ.
   - Nhạc tự nhỏ lại khi có tiếng hiệu ứng lớn hoặc giọng nói.
-- Giọng đọc tiếng Việt dùng giọng có sẵn của máy (trên iPad là giọng "Linh"):
-  - Khen khi đúng ("Giỏi quá!", "Tuyệt vời!" …).
-  - Động viên khi sai ("Gần đúng rồi, nhìn kỹ nhé!").
-  - Nhắc nhìn vào gợi ý ("Nhìn vào chỗ sáng nhé!").
-  - Đọc số bé vừa điền.
-  - Máy không có giọng tiếng Việt thì chỉ phát tiếng hiệu ứng.
+- **Giọng đọc tiếng Việt**: tạo sẵn bằng **FPT.AI Text-to-Speech** (model FPT.TTS-pro, giọng `std_banmai`, tốc độ 0.9),
+  lưu thành file MP3 nhỏ trong `src/assets/voice/` (khoảng 0,5 MB cho 56 câu). Game chỉ phát file nên **API key không bao giờ nằm trong game**.
+  - Lời chào ở menu, lời giới thiệu luật chơi khi vào mỗi game.
+  - Khen khi đúng, động viên khi sai, nhắc nhìn gợi ý, nhắc điền hết ô.
+  - Sudoku: chọn hình ở khay thì nghe tên hình ("quả táo", "con bò"…).
+  - Cân: chạm vào một câu hỏi thì nghe đọc câu đó ("Một con ngựa nặng bằng mấy con bò?"), điền số thì nghe đọc số.
+  - Nếu thiếu file thì dùng giọng tiếng Việt có sẵn của máy.
+
+  Đổi hoặc thêm câu nói: sửa `src/data/voice-lines.json` rồi chạy (cần Node 18+ và ffmpeg):
+
+  ```bash
+  FPT_API_KEY=... npm run voice
+  ```
+
+  Chỉ những câu mới hoặc đã sửa mới được tạo lại. Đổi giọng: `FPT_VOICE=fci_phuongan npm run voice -- --force`
+  (các giọng: `std_banmai`, `fci_phuongan` (nữ); `fci_vietkhoa`, `fci_xuantoan`, `std_quanganh` (nam)).
+  Key lấy ở neo.fpt.ai → API Keys và được gửi qua header `api-key`.
 - Nút loa ở góc trên bên trái (ở menu và trong game). Mỗi lần chạm chuyển sang chế độ tiếp theo: nhạc và tiếng → chỉ tiếng → tắt hết. Lựa chọn được lưu lại cho lần sau.
 
 ## Kiến trúc

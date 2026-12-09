@@ -30,6 +30,7 @@ export class MenuScreen implements Screen {
   private cards: { level: LevelDef; group: THREE.Group }[] = [];
   private basket!: BasketHud;
   private sound!: SoundButton;
+  private static greeted = false;
   private busy = false;
   private flower!: THREE.Mesh;
   private title!: THREE.Mesh;
@@ -175,7 +176,12 @@ export class MenuScreen implements Screen {
     if (this.busy) return;
     if (this.sound.handle(p)) return;
     const card = this.cards.find((c) => hit(c.group, CARD_W, CARD_H, p, 4));
-    if (!card) return;
+    if (!card) {
+      if (!MenuScreen.greeted) this.deps.sfx.say('welcome');
+      MenuScreen.greeted = true;
+      return;
+    }
+    MenuScreen.greeted = true;
     this.busy = true;
     this.deps.sfx.play('tap');
     void pop(this.deps.engine.tweens, card.group, 0.08, 0.25, this).then(async () => {

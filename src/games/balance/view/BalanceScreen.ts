@@ -156,6 +156,7 @@ export class BalanceScreen implements Screen {
     if (!first) await tw.run(0.35, (k) => (this.stage.position.x = -1000 * k), { ease: Ease.inQuad, owner: this });
     this.clearStage();
     this.round = this.deps.levels.nextBalanceRound(this.level);
+    if (first) this.deps.sfx.say('introBalance');
     this.session = new BalanceSession(this.round.puzzle, this.level.maxAttempts);
     this.build();
     this.relayout();
@@ -300,6 +301,16 @@ export class BalanceScreen implements Screen {
       return;
     }
     const row = this.rows.findIndex((r) => hit(r.blank, BLANK_W + 10, ROW_H, p, 6));
+    // tap anywhere else on a question row: hear the question
+    const asked = row >= 0 ? -1 : this.rows.findIndex((r) => hit(r.bg, ROW_W, ROW_H, p));
+    if (asked >= 0) {
+      const { puzzle, items } = this.round;
+      const q = puzzle.questions[asked];
+      this.deps.sfx.play('select');
+      this.deps.sfx.sayQuestion(items[q.heavy], items[q.light]);
+      void pop(this.deps.engine.tweens, this.rows[asked].heavy, 0.15, 0.3, this);
+      return;
+    }
     if (row >= 0) {
       this.deps.sfx.play('select');
       // tapping the selected, filled blank again clears it

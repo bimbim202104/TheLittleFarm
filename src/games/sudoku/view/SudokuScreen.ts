@@ -187,6 +187,7 @@ export class SudokuScreen implements Screen {
     }
     this.clearBoard();
     this.round = this.deps.levels.nextRound(this.level);
+    if (first) this.deps.sfx.say('introSudoku');
     this.session = new SudokuSession(this.round.puzzle, this.level.maxAttempts);
     this.buildBoard();
     this.buildTray();
@@ -347,6 +348,8 @@ export class SudokuScreen implements Screen {
       this.removeGhost(d.ghost);
       if (d.fromTray) {
         this.deps.sfx.play('select');
+        const sym = this.round.symbols[d.symbol];
+        if (this.selected !== d.fromTray) this.deps.sfx.sayItem(sym.id, sym.name);
         this.select(this.selected === d.fromTray ? null : d.fromTray);
       } else if (d.fromCell) {
         // tapped a filled cell: replace with the selected picture, or take it out
