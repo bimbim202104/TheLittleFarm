@@ -26,7 +26,9 @@ npm run build      # bản tĩnh trong dist/ – đưa lên bất kỳ web host 
 Khi nhánh `main` được push, GitHub Actions tự build và đăng lên **GitHub Pages**
 (cần bật một lần: *Settings → Pages → Source: GitHub Actions*).
 
-Trên iPad: mở link bằng Safari → *Chia sẻ → Thêm vào MH chính* để chơi toàn màn hình như một app.
+Trên iPad: mở link bằng Safari → *Chia sẻ → Thêm vào MH chính*: game có icon riêng (giỏ trái cây) và mở toàn màn hình như một app.
+Icon nằm trong `public/` (khai báo ở `index.html` và `public/manifest.webmanifest`); muốn đổi thì sửa `scripts/icons/icon.html`
+rồi chạy `node scripts/icons/make-icons.cjs`.
 
 ## Luật chơi đã cài đặt
 
