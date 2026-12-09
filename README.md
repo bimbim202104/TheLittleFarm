@@ -52,7 +52,7 @@ src/
   render/          engine.ts (camera 1024×768 co giãn, pointer events), shapes.ts, tween.ts, ui.ts
   data/            levels.ts (cấu hình cấp độ), symbolSets.ts (bộ hình: trái cây, rau củ, con vật)
   scenes/          MenuScreen.ts
-public/assets/     hình SVG (thay bằng artwork riêng bất cứ lúc nào)
+src/assets/        hình SVG, được nhúng vào bản build (thay bằng artwork riêng bất cứ lúc nào)
 tests/             vitest
 ```
 

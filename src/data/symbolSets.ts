@@ -3,6 +3,19 @@
  * ever sees symbol indices and ids.
  * Placeholder art: Twemoji (CC-BY 4.0, https://github.com/jdecked/twemoji).
  */
+/**
+ * Every SVG under src/assets is bundled (inlined as a data: URI by Vite, see
+ * vite.config.ts), so the game is a single self-contained web build and
+ * WebGL never sees a cross-origin image.
+ */
+const FILES = import.meta.glob('../assets/**/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+export function asset(path: string): string {
+  const url = FILES[`../assets/${path}`];
+  if (!url) throw new Error(`Missing asset: ${path}`);
+  return url;
+}
+
 export interface SymbolDef {
   id: string;
   /** Vietnamese name (for voice-over / accessibility later) */
@@ -19,7 +32,7 @@ export interface SymbolSet {
 const set = (id: string, name: string, folder: string, items: [string, string][]): SymbolSet => ({
   id,
   name,
-  symbols: items.map(([sid, sname]) => ({ id: sid, name: sname, image: `assets/${folder}/${sid}.svg` })),
+  symbols: items.map(([sid, sname]) => ({ id: sid, name: sname, image: asset(`${folder}/${sid}.svg`) })),
 });
 
 export const SYMBOL_SETS: Record<string, SymbolSet> = {
@@ -39,12 +52,12 @@ export const SYMBOL_SETS: Record<string, SymbolSet> = {
 };
 
 export const UI_IMAGES = {
-  basket: 'assets/ui/basket.svg',
-  star: 'assets/ui/star.svg',
-  sparkle: 'assets/ui/glow-star.svg',
-  home: 'assets/ui/home.svg',
-  question: 'assets/ui/question.svg',
-  sunflower: 'assets/ui/sunflower.svg',
+  basket: asset('ui/basket.svg'),
+  star: asset('ui/star.svg'),
+  sparkle: asset('ui/glow-star.svg'),
+  home: asset('ui/home.svg'),
+  question: asset('ui/question.svg'),
+  sunflower: asset('ui/sunflower.svg'),
 };
 
 export function allSymbols(): SymbolDef[] {
