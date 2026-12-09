@@ -1,0 +1,81 @@
+# The Little Farm 🌻
+
+Game giáo dục cho trẻ 5–10 tuổi: rèn tư duy logic qua các trò chơi trong một nông trại nhỏ.
+Chạy **trực tiếp trên trình duyệt** (ưu tiên iPad nằm ngang), không cần cài đặt. Công nghệ: **three.js + TypeScript + Vite**.
+
+Giai đoạn hiện tại: **Picture Sudoku** (Sudoku bằng hình).
+
+| Cấp độ | Bảng | Kiểu đề |
+|---|---|---|
+| 4 ô | 2×2, 2 hình | 3 ô có sẵn, tìm 1 ô còn thiếu |
+| 9 ô – Dễ | 3×3, 3 hình | Một dấu **?** (giống sách), đọc ngay từ hàng/cột |
+| 9 ô – Suy luận | 3×3, 3 hình | Một dấu **?**, phải suy ra ô khác trước (2 bước) |
+| 9 ô – Điền hết | 3×3, 3 hình | Điền 3–5 ô trống rồi mới kiểm tra |
+
+## Chạy thử
+
+```bash
+npm install
+npm run dev        # mở http://localhost:5173 (hoặc IP máy tính trên iPad cùng mạng wifi)
+npm test           # test bộ sinh đề, chấm điểm, 3 lần thử, phần thưởng
+npm run build      # bản tĩnh trong dist/ – đưa lên bất kỳ web host nào
+```
+
+Khi nhánh `main` được push, GitHub Actions tự build và đăng lên **GitHub Pages**
+(cần bật một lần: *Settings → Pages → Source: GitHub Actions*).
+
+Trên iPad: mở link bằng Safari → *Chia sẻ → Thêm vào MH chính* để chơi toàn màn hình như một app.
+
+## Luật chơi đã cài đặt
+
+- Kéo hình vào ô (hoặc **chạm hình rồi chạm ô** – dễ hơn cho bé nhỏ). Chạm/kéo hình đã đặt để lấy ra hoặc đổi.
+- **Không chấm khi thả hình.** Nút ✓ chỉ sáng khi đã điền đủ ô; bấm ✓ khi chưa đủ thì các ô trống nhún nhảy để nhắc.
+- Mỗi đề có 3 lượt (3 chấm xanh):
+  1. Sai lần 1: bảng rung, hình sai lắc. Đáp án được giữ nguyên để bé sửa.
+  2. Sai lần 2: như trên + **tô sáng hàng/cột** có hình bị trùng (nếu không thấy trùng thì tô hàng + cột của ô sai).
+  3. Sai lần 3: bảng rung, giỏ mất 1 trái (nếu có), chuyển sang **đề mới**. Không khoá, không hiện đáp án.
+- Đúng: viền bảng sáng vàng, sao bay, hình đáp án bay vào giỏ, giỏ +1, sang đề mới.
+
+## Kiến trúc
+
+```
+src/
+  core/            events.ts (event bus), rng.ts (random có seed), storage.ts (localStorage an toàn)
+  games/sudoku/    ── logic thuần, không phụ thuộc giao diện ──
+    types.ts         SudokuConfig, Puzzle, Grid (hình = chỉ số 0..n-1)
+    generator.ts     sinh bảng Latin ngẫu nhiên → ẩn ô → đảm bảo giải được bằng suy luận
+    solver.ts        đếm nghiệm, suy luận theo "đợt" (= độ khó)
+    validator.ts     tìm ô sai + hàng/cột cần gợi ý
+    session.ts       trạng thái 1 lượt chơi: 3 lần thử, đúng/sai/thua
+    view/SudokuScreen.ts   ── phần hiển thị three.js, kéo thả, hiệu ứng ──
+  systems/         rewardManager.ts (giỏ / kho đồ), levelManager.ts (chọn đề, chống lặp, tiến trình), sfx.ts
+  render/          engine.ts (camera 1024×768 co giãn, pointer events), shapes.ts, tween.ts, ui.ts
+  data/            levels.ts (cấu hình cấp độ), symbolSets.ts (bộ hình: trái cây, rau củ, con vật)
+  scenes/          MenuScreen.ts
+public/assets/     hình SVG (thay bằng artwork riêng bất cứ lúc nào)
+tests/             vitest
+```
+
+Nguyên tắc:
+
+1. **Không có đề cố định.** `generatePuzzle(config)` sinh đề mới mỗi lần; test kiểm tra hàng trăm đề cho mỗi cấp độ:
+   đúng luật, ô cần điền được suy ra **duy nhất**, độ khó nằm trong khoảng cấu hình.
+2. **4 ô và 9 ô dùng chung một engine.** Khác nhau chỉ ở `data/levels.ts` (`size`, `mode`, `blanks`, `steps`, `givens`).
+   Bảng 4×4 cũng chạy được chỉ bằng cách thêm cấu hình.
+3. **Phần thưởng tách khỏi trò chơi.** Sudoku chỉ phát sự kiện `puzzle:solved` / `puzzle:failed`;
+   `RewardManager` quyết định cộng/trừ và lưu giỏ. Sau này coin, hạt giống, kho đồ nông trại nối vào đây.
+4. **Ưu tiên iPad.** Pointer Events (chuột, cảm ứng, bút), hình được nhấc lên trên ngón tay khi kéo,
+   vùng chạm rộng, chặn zoom/cuộn trang, nhắc xoay ngang khi cầm dọc.
+
+### Thêm mini-game mới (vd. Cân thăng bằng)
+
+1. Logic thuần trong `src/games/balance/` (sinh đề, chấm điểm) + test.
+2. Một `Screen` trong `src/games/balance/view/`.
+3. Thêm cấp độ vào `data/levels.ts` với `gameId: 'balance'`, và rẽ nhánh theo `gameId` trong `main.ts`.
+4. Khi thắng/thua, phát `puzzle:solved` / `puzzle:failed` – giỏ và tiến trình tự hoạt động.
+
+## Bản quyền hình ảnh
+
+Hình tạm thời: [Twemoji](https://github.com/jdecked/twemoji) – © Twitter/X và cộng đồng, giấy phép
+[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) (đã ghi nguồn ở màn hình chính).
+Không dùng hình scan từ sách bài tập thương mại; thay bằng artwork riêng bằng cách sửa đường dẫn trong `src/data/symbolSets.ts`.
