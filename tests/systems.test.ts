@@ -64,3 +64,20 @@ describe('LevelManager – balance rounds', () => {
       }
   });
 });
+
+describe('Sfx settings', () => {
+  it('speaker button cycles all → noMusic → off → all and remembers it', async () => {
+    const { Sfx } = await import('../src/systems/sfx');
+    const { createMemoryStore } = await import('../src/core/storage');
+    const store = createMemoryStore();
+    const sfx = new Sfx(store);
+    expect(sfx.mode).toBe('all');
+    expect(sfx.cycleSound()).toBe('noMusic');
+    expect(sfx.cycleSound()).toBe('off');
+    expect(new Sfx(store).mode).toBe('off');
+    expect(sfx.cycleSound()).toBe('all');
+    // without an AudioContext (before the first tap) nothing throws
+    sfx.play('correct');
+    sfx.say('praise');
+  });
+});

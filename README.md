@@ -53,6 +53,21 @@ rồi chạy `node scripts/icons/make-icons.cjs`.
 - Đề sinh tự động: chuỗi vật xếp từ nặng → nhẹ (ngựa ≥ bò ≥ heo …, dưa hấu ≥ dứa ≥ lê …) nên không có cân vô lý.
   Test kiểm tra mọi đáp án suy ra được **chỉ từ các cân gợi ý**, và đúng ví dụ trong sách (Câu 5 → 1, 2, 2, 4, 4).
 
+### Âm thanh
+
+- Tất cả âm thanh được tổng hợp bằng Web Audio trong `systems/sfx.ts`: không có file âm thanh, không lo bản quyền.
+  - Nhạc nền marimba vui tươi, có tiếng chim hót.
+  - Tiếng nhấc và thả hình, tiếng "pop" khi điền số. Mỗi số 1–9 có một nốt riêng, số càng lớn nốt càng cao.
+  - Kèn chiến thắng khi đúng, tiếng "boing" khi sai, chuông lấp lánh khi có gợi ý, tiếng "vèo" khi hình bay vào giỏ và tiếng "keng" khi rơi vào giỏ.
+  - Nhạc tự nhỏ lại khi có tiếng hiệu ứng lớn hoặc giọng nói.
+- Giọng đọc tiếng Việt dùng giọng có sẵn của máy (trên iPad là giọng "Linh"):
+  - Khen khi đúng ("Giỏi quá!", "Tuyệt vời!" …).
+  - Động viên khi sai ("Gần đúng rồi, nhìn kỹ nhé!").
+  - Nhắc nhìn vào gợi ý ("Nhìn vào chỗ sáng nhé!").
+  - Đọc số bé vừa điền.
+  - Máy không có giọng tiếng Việt thì chỉ phát tiếng hiệu ứng.
+- Nút loa ở góc trên bên trái (ở menu và trong game). Mỗi lần chạm chuyển sang chế độ tiếp theo: nhạc và tiếng → chỉ tiếng → tắt hết. Lựa chọn được lưu lại cho lần sau.
+
 ## Kiến trúc
 
 ```

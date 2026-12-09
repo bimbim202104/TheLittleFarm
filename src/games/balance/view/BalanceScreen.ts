@@ -116,7 +116,7 @@ export class BalanceScreen implements Screen {
 
   enter() {
     const { engine, bus, rewards } = this.deps;
-    this.hud = new GameHud(engine, bus, rewards.total, this.level.title, this.level.maxAttempts, this);
+    this.hud = new GameHud(engine, bus, rewards.total, this.level.title, this.level.maxAttempts, this, this.deps.sfx);
     this.root.add(this.hud.root, this.stage, this.hud.fx, this.dragLayer);
     this.relayout();
     void this.startRound(true);
@@ -259,7 +259,8 @@ export class BalanceScreen implements Screen {
     if (!this.session.set(i, v)) return;
     this.showValue(i);
     if (v != null) {
-      this.deps.sfx.play('drop');
+      this.deps.sfx.play('pop');
+      this.deps.sfx.sayNumber(v);
       void pop(this.deps.engine.tweens, this.rows[i].blank, 0.15, 0.3, this);
     }
     (this.rows[i].bg.material as THREE.MeshBasicMaterial).color.set(COLORS.row);
@@ -274,6 +275,7 @@ export class BalanceScreen implements Screen {
   pointerDown(p: Vec2, e: PointerEvent) {
     this.deps.sfx.unlock();
     if (this.drag) return;
+    if (this.hud.hitSound(p)) return;
     if (this.hud.hitHome(p)) {
       this.deps.sfx.play('tap');
       this.deps.onHome();
@@ -294,11 +296,12 @@ export class BalanceScreen implements Screen {
       this.dragLayer.add(ghost);
       this.drag = { pointerId: e.pointerId, value: num.value, ghost, start: p, moved: false, offsetY: e.pointerType === 'touch' ? 46 : 0 };
       void pop(this.deps.engine.tweens, num.group, 0.12, 0.2, this);
+      this.deps.sfx.playNumber(num.value);
       return;
     }
     const row = this.rows.findIndex((r) => hit(r.blank, BLANK_W + 10, ROW_H, p, 6));
     if (row >= 0) {
-      this.deps.sfx.play('tap');
+      this.deps.sfx.play('select');
       // tapping the selected, filled blank again clears it
       if (row === this.selected && this.session.answers[row] != null) this.setAnswer(row, null);
       else this.select(row);
@@ -342,7 +345,8 @@ export class BalanceScreen implements Screen {
   }
 
   private nudgeEmpty() {
-    this.deps.sfx.play('tap');
+    this.deps.sfx.play('nope');
+    this.deps.sfx.say('fillAll');
     this.session.answers.forEach((a, i) => {
       if (a == null) void pop(this.deps.engine.tweens, this.rows[i].blank, 0.15, 0.35, this);
     });
@@ -359,6 +363,7 @@ export class BalanceScreen implements Screen {
 
     if (o.feedback === 'solved') {
       this.deps.sfx.play('correct');
+      this.deps.sfx.say('praise');
       const { items, puzzle } = this.round;
       const prize = items[puzzle.questions[0].heavy];
       const center = new THREE.Vector3(this.L.questions.x, this.L.questions.y, 0);
@@ -378,7 +383,17 @@ export class BalanceScreen implements Screen {
       return;
     }
 
-    this.deps.sfx.play(o.feedback === 'failed' ? 'fail' : 'wrong');
+    const { sfx } = this.deps;
+    if (o.feedback === 'failed') {
+      sfx.play('fail');
+      sfx.say('newPage');
+    } else {
+      sfx.play('wrong');
+      if (o.feedback === 'highlight') {
+        void tw.wait(0.45).then(() => sfx.play('hint'));
+        sfx.say('hint');
+      } else sfx.say('tryAgain');
+    }
     const rowsX = this.rows.map((r) => r.group.position.x);
     const shake = tw.run(
       0.5,

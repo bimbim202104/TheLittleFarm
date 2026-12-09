@@ -127,7 +127,7 @@ export class SudokuScreen implements Screen {
   enter() {
     const { engine, bus, rewards } = this.deps;
 
-    this.hud = new GameHud(engine, bus, rewards.total, this.level.title, this.level.maxAttempts, this);
+    this.hud = new GameHud(engine, bus, rewards.total, this.level.title, this.level.maxAttempts, this, this.deps.sfx);
     this.boardRoot.add(this.boardShake);
 
     this.root.add(this.hud.root, this.boardRoot, this.trayRoot, this.hud.fx, this.fxLayer, this.dragLayer);
@@ -287,6 +287,7 @@ export class SudokuScreen implements Screen {
   pointerDown(p: Vec2, e: PointerEvent) {
     this.deps.sfx.unlock();
     if (this.drag) return; // one finger at a time
+    if (this.hud.hitSound(p)) return;
     if (this.hud.hitHome(p)) {
       this.deps.sfx.play('tap');
       this.deps.onHome();
@@ -345,7 +346,7 @@ export class SudokuScreen implements Screen {
       // a tap, not a drag
       this.removeGhost(d.ghost);
       if (d.fromTray) {
-        this.deps.sfx.play('tap');
+        this.deps.sfx.play('select');
         this.select(this.selected === d.fromTray ? null : d.fromTray);
       } else if (d.fromCell) {
         // tapped a filled cell: replace with the selected picture, or take it out
@@ -500,6 +501,7 @@ export class SudokuScreen implements Screen {
 
     if (outcome.feedback === 'solved') {
       this.deps.sfx.play('correct');
+      this.deps.sfx.say('praise');
       await Promise.all([
         this.celebrateBoard(),
         this.hud.sparkles(worldPos(this.boardRoot), (this.cellSize * this.round.puzzle.size) / 2 + 30),
@@ -516,7 +518,7 @@ export class SudokuScreen implements Screen {
       return;
     }
 
-    this.deps.sfx.play(outcome.feedback === 'failed' ? 'fail' : 'wrong');
+    this.feedbackSound(outcome.feedback);
     const wrongPics = result.wrongCells.map((c) => this.viewOf(c).pic).filter((p): p is THREE.Mesh => !!p);
     const anims = [this.shakeBoard(), ...wrongPics.map((p) => this.wobble(p))];
     if (outcome.feedback === 'highlight') this.showLines(result.hintLines);
@@ -531,6 +533,20 @@ export class SudokuScreen implements Screen {
       return;
     }
     this.busy = false;
+  }
+
+  private feedbackSound(f: 'shake' | 'highlight' | 'failed') {
+    const { sfx } = this.deps;
+    if (f === 'failed') {
+      sfx.play('fail');
+      sfx.say('newPage');
+      return;
+    }
+    sfx.play('wrong');
+    if (f === 'highlight') {
+      void this.deps.engine.tweens.wait(0.45).then(() => sfx.play('hint'));
+      sfx.say('hint');
+    } else sfx.say('tryAgain');
   }
 
   private shakeBoard() {
@@ -555,7 +571,8 @@ export class SudokuScreen implements Screen {
 
   /** Tell the child which cells are still empty when Check is not yet allowed. */
   private async nudgeEmptyTargets() {
-    this.deps.sfx.play('tap');
+    this.deps.sfx.play('nope');
+    this.deps.sfx.say('fillAll');
     const empty = this.cells.filter((v) => v.isTarget && this.session.get(v.cell) == null);
     await Promise.all(empty.map((v) => pop(this.deps.engine.tweens, v.bg, 0.1, 0.35, this)));
   }

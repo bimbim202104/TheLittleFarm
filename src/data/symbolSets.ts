@@ -68,6 +68,9 @@ export const UI_IMAGES = {
   question: asset('ui/question.svg'),
   sunflower: asset('ui/sunflower.svg'),
   scale: asset('ui/scale.svg'),
+  soundOn: asset('ui/sound-on.svg'),
+  soundOff: asset('ui/sound-off.svg'),
+  music: asset('ui/music.svg'),
 };
 
 export function allSymbols(): SymbolDef[] {

@@ -18,7 +18,11 @@ import { LevelDef } from './data/levels';
 const store = createStore();
 const rewards = new RewardManager(bus, store);
 const levels = new LevelManager(bus, store);
-const sfx = new Sfx();
+const sfx = new Sfx(store);
+// a fruit leaving the basket (3rd wrong try) gets its own little sound
+bus.on('inventory:changed', (e) => {
+  if (e.delta < 0) setTimeout(() => sfx.play('lose'), 300);
+});
 const engine = new Engine(document.getElementById('app')!);
 engine.whenUserInteracts(() => sfx.unlock());
 

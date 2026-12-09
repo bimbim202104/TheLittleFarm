@@ -9,6 +9,7 @@ import { Ease } from '../render/tween';
 import { BasketHud, hit, pop } from '../render/ui';
 import { LevelManager } from '../systems/levelManager';
 import { RewardManager } from '../systems/rewardManager';
+import { SoundButton } from '../games/shared/SoundButton';
 import { Sfx } from '../systems/sfx';
 
 const CARD_W = 214;
@@ -28,6 +29,7 @@ export class MenuScreen implements Screen {
   readonly root = new THREE.Group();
   private cards: { level: LevelDef; group: THREE.Group }[] = [];
   private basket!: BasketHud;
+  private sound!: SoundButton;
   private busy = false;
   private flower!: THREE.Mesh;
   private title!: THREE.Mesh;
@@ -54,6 +56,8 @@ export class MenuScreen implements Screen {
 
     this.credit = text('Hình minh hoạ tạm: Twemoji © Twitter/X & contributors, CC-BY 4.0', { size: 14, color: '#4f7a35', weight: 600 });
     this.root.add(this.credit);
+    this.sound = new SoundButton(this.deps.sfx, engine.tweens, this, 34);
+    this.root.add(this.sound.root);
     this.relayout();
 
     // entrance
@@ -73,12 +77,13 @@ export class MenuScreen implements Screen {
     if (!this.title) return;
     const portrait = this.deps.engine.portrait;
     if (portrait) {
-      this.flower.position.set(-300, 425, 0);
+      this.flower.position.set(-300, 342, 0);
       this.title.position.set(0, 425, 0);
       this.sub.position.set(0, 358, 0);
       this.basket.root.position.set(312, 440, 0);
       this.basket.root.scale.setScalar(0.52);
       this.credit.position.set(0, -496, 0);
+      this.sound.root.position.set(-330, 450, 0);
     } else {
       this.flower.position.set(-300, 300, 0);
       this.title.position.set(0, 305, 0);
@@ -86,6 +91,7 @@ export class MenuScreen implements Screen {
       this.basket.root.position.set(420, 300, 0);
       this.basket.root.scale.setScalar(0.7);
       this.credit.position.set(0, -360, 0);
+      this.sound.root.position.set(-460, 330, 0);
     }
     const n = this.cards.length;
     const cols = portrait ? 2 : n <= 4 ? n : 3;
@@ -167,6 +173,7 @@ export class MenuScreen implements Screen {
   pointerDown(p: Vec2) {
     this.deps.sfx.unlock();
     if (this.busy) return;
+    if (this.sound.handle(p)) return;
     const card = this.cards.find((c) => hit(c.group, CARD_W, CARD_H, p, 4));
     if (!card) return;
     this.busy = true;

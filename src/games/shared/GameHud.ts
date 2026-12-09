@@ -5,6 +5,8 @@ import { Engine, Vec2 } from '../../render/engine';
 import { circle, dispose, picture, setOpacity, text } from '../../render/shapes';
 import { Ease } from '../../render/tween';
 import { BasketHud, hit, iconButton } from '../../render/ui';
+import { Sfx } from '../../systems/sfx';
+import { SoundButton } from './SoundButton';
 
 /** Where the shared HUD pieces sit, per orientation. */
 export interface HudLayout {
@@ -29,6 +31,7 @@ export class GameHud {
   /** above the game board (effects, banners) – add it last */
   readonly fx = new THREE.Group();
   readonly basket: BasketHud;
+  readonly sound: SoundButton;
   private home: THREE.Group;
   private title: THREE.Mesh;
   private check = new THREE.Group();
@@ -44,7 +47,9 @@ export class GameHud {
     title: string,
     maxAttempts: number,
     private owner: object,
+    private sfx: Sfx,
   ) {
+    this.sound = new SoundButton(sfx, engine.tweens, owner);
     this.home = iconButton(UI_IMAGES.home, 38);
     this.title = text(title, { size: 36, color: '#3e6b23', stroke: '#ffffff', strokeWidth: 8 });
     this.basket = new BasketHud(engine.tweens, bus, basketTotal, owner);
@@ -65,11 +70,12 @@ export class GameHud {
       this.attempts.add(ring, dot);
       this.dots.push(dot);
     }
-    this.root.add(this.home, this.title, this.basket.root, this.check, this.attempts);
+    this.root.add(this.home, this.sound.root, this.title, this.basket.root, this.check, this.attempts);
   }
 
   layout(L: HudLayout) {
     this.home.position.set(L.home.x, L.home.y, 0);
+    this.sound.root.position.set(L.home.x + 92, L.home.y, 0);
     this.title.position.set(L.title.x, L.title.y, 0);
     this.basket.root.position.set(L.basket.x, L.basket.y, 0);
     this.basket.root.scale.setScalar(L.basketScale);
@@ -81,6 +87,11 @@ export class GameHud {
   update(dt: number, ready: boolean) {
     this.time += dt;
     this.check.scale.setScalar(ready ? 1 + 0.04 * Math.sin(this.time * 4) : 1);
+  }
+
+  /** Speaker button: handled entirely here. */
+  hitSound(p: Vec2) {
+    return this.sound.handle(p);
   }
 
   hitHome(p: Vec2) {
@@ -109,6 +120,7 @@ export class GameHud {
     const t = text(msg, { size: 64, color: '#ffffff', stroke: color, strokeWidth: 14, maxWidth: this.engine.portrait ? 680 : 820 });
     t.position.set(at.x, at.y, 0);
     this.fx.add(t);
+    this.sfx.play('banner');
     const base = t.scale.x;
     const tw = this.engine.tweens;
     await tw.run(0.45, (k) => t.scale.setScalar(base * k), { ease: Ease.outBack, owner: this.owner });
@@ -120,6 +132,7 @@ export class GameHud {
 
   /** Stars bursting out of `center` (world space). */
   async sparkles(center: THREE.Vector3, radius: number) {
+    this.sfx.play('twinkle');
     const jobs: Promise<void>[] = [];
     for (let i = 0; i < 14; i++) {
       const s = picture(i % 2 ? UI_IMAGES.sparkle : UI_IMAGES.star, 34 + (i % 3) * 12);
@@ -153,6 +166,7 @@ export class GameHud {
     const flyer = picture(image, size);
     flyer.position.copy(from);
     this.fx.add(flyer);
+    void this.engine.tweens.wait(delay).then(() => this.sfx.play('whoosh'));
     await this.engine.tweens.run(
       0.8,
       (k) => {
