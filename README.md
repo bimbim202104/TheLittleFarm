@@ -11,8 +11,8 @@ Hiện có 2 mini-game: **Picture Sudoku** (Sudoku bằng hình) và **Cân thă
 | 9 ô – Dễ | 3×3, 3 hình | Một dấu **?** (giống sách), đọc ngay từ hàng/cột |
 | 9 ô – Suy luận | 3×3, 3 hình | Một dấu **?**, phải suy ra ô khác trước (2 bước) |
 | 9 ô – Điền hết | 3×3, 3 hình | Điền 3–5 ô trống rồi mới kiểm tra |
-| Cân – Dễ | 1–2 cân gợi ý | "1 🐄 = 2 🐖" → 1 🐄 bằng mấy 🐖 / 🐑? (đáp án 2–4) |
-| Cân – Suy luận | 2–3 cân gợi ý, xáo trộn | Phải nối 2–3 cân với nhau (đáp án 2–8) |
+| Cân – Dễ | 2 cân, 3 câu | 2 câu đọc thẳng từ cân + 1 câu nối 2 cân (đáp án 1–4) |
+| Cân thăng bằng | 3 cân, 5 câu (như sách) | 3 câu đọc từ cân + 2 câu nối cân (đáp án 1–9) |
 
 ## Chạy thử
 
@@ -40,15 +40,18 @@ rồi chạy `node scripts/icons/make-icons.cjs`.
   3. Sai lần 3: bảng rung, giỏ mất 1 trái (nếu có), chuyển sang **đề mới**. Không khoá, không hiện đáp án.
 - Đúng: viền bảng sáng vàng, sao bay, hình đáp án bay vào giỏ, giỏ +1, sang đề mới.
 
-### Cân thăng bằng
+### Cân thăng bằng (theo trang sách "Cán cân thăng bằng")
 
-- Bên trái cân hỏi có 1 con vật/trái cây; bé **chạm** (hoặc kéo) hình ở khay để bỏ lên đĩa phải, nút **−** hoặc chạm vào đĩa để bớt.
-  Số lượng hiện bên cạnh đĩa để bé tập đếm.
-- **Cân không nghiêng khi đang bỏ hình** – chỉ khi bấm ✓ cân mới nghiêng (bé phải suy luận, không thử mò).
-- Sai: cân nghiêng về phía nặng hơn và rung (bé biết là thiếu hay thừa). Sai lần 2: **viền vàng các cân gợi ý cần dùng**.
-  Sai lần 3: trừ 1 trái trong giỏ, sang câu mới – giống hệt Sudoku (dùng chung `games/shared/attempts.ts`).
-- Đề sinh tự động: chuỗi vật từ nặng → nhẹ (ngựa > bò > heo …, dưa hấu > dứa > lê …), tỉ lệ 2 hoặc 3 giữa hai vật kề nhau,
-  nên không bao giờ có cân vô lý kiểu "1 con bò = 1 con vịt". Test kiểm tra đáp án luôn suy ra được **chỉ từ các cân gợi ý**.
+- Trên cùng là các **cân gợi ý nối thành chuỗi**: cân 1 nối vật A với B, cân 2 nối B với C, cân 3 nối C với D
+  (ví dụ: 1 🐅 = 1 🐃, 1 🐃 = 2 🐘, 2 🐊 = 1 🐘). Tỉ lệ 1:1, 1:2, 1:3; có khi hai bên đều có 2 con, có khi vật nhẹ nằm bên trái.
+- Bên dưới là các câu **"A nặng bằng … B"**: mỗi cân có 1 câu đọc thẳng, cộng thêm 1–2 câu phải **nối nhiều cân**
+  (ví dụ: 1 🐅 nặng bằng … 🐊 → 4).
+- Bé chạm vào ô trống rồi chạm số (hoặc kéo thẻ số 1–9 vào ô). Chạm lại ô đã điền để xoá. Điền đủ mới bấm ✓.
+- Sai lần 1: câu sai rung. Sai lần 2: **các cân cần dùng cho câu sai sáng viền vàng**, câu sai tô cam.
+  Sai lần 3: trừ 1 trái trong giỏ, sang trang mới – giống hệt Sudoku (dùng chung `games/shared/attempts.ts`).
+  Không bao giờ hiện đáp án.
+- Đề sinh tự động: chuỗi vật xếp từ nặng → nhẹ (ngựa ≥ bò ≥ heo …, dưa hấu ≥ dứa ≥ lê …) nên không có cân vô lý.
+  Test kiểm tra mọi đáp án suy ra được **chỉ từ các cân gợi ý**, và đúng ví dụ trong sách (Câu 5 → 1, 2, 2, 4, 4).
 
 ## Kiến trúc
 

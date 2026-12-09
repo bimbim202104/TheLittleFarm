@@ -1,43 +1,51 @@
 import { createRng, Rng } from '../../core/rng';
-import { BalanceConfig, BalancePuzzle, Scale } from './types';
-
-const randIn = (rng: Rng, [lo, hi]: [number, number]) => lo + rng.int(hi - lo + 1);
+import { BalanceConfig, BalancePuzzle, Question, Scale } from './types';
 
 function tryGenerate(cfg: BalanceConfig, rng: Rng): BalancePuzzle | null {
-  const k = randIn(rng, cfg.items);
-  if (k < 2) return null;
+  const k = cfg.clues + 1;
   // ratio[i] = weight(i) / weight(i+1)
   const ratios = Array.from({ length: k - 1 }, () => rng.pick(cfg.ratios));
   const weights = Array<number>(k).fill(1);
   for (let i = k - 2; i >= 0; i--) weights[i] = weights[i + 1] * ratios[i];
 
-  // one clue per neighbouring pair, sometimes doubled ("2 ▲ = 2 ♥"), sometimes mirrored
-  const clues: { scale: Scale; pair: number }[] = ratios.map((r, i) => {
+  // Clue i always links item i and item i+1, so the scales read as a chain.
+  // Like the book, some are doubled ("2 ▲ = 2 ♥") and some put the lighter
+  // items on the left ("2 🐊 = 1 🐘").
+  const clues: Scale[] = ratios.map((r, i) => {
     let a = 1;
     let b = r;
-    if (r * 2 <= cfg.maxPerPan && rng.next() < (r === 1 ? 0.5 : 0.25)) {
+    if (r * 2 <= cfg.maxPerPan && rng.next() < (r === 1 ? 0.45 : 0.2)) {
       a *= 2;
       b *= 2;
     }
     const heavy = { item: i, count: a };
     const light = { item: i + 1, count: b };
-    return { scale: rng.next() < 0.3 ? { left: light, right: heavy } : { left: heavy, right: light }, pair: i };
+    return rng.next() < 0.3 ? { left: light, right: heavy } : { left: heavy, right: light };
   });
-  if (clues.some((c) => c.scale.left.count > cfg.maxPerPan || c.scale.right.count > cfg.maxPerPan)) return null;
+  if (clues.some((c) => c.left.count > cfg.maxPerPan || c.right.count > cfg.maxPerPan)) return null;
 
-  const dist = randIn(rng, cfg.distance);
-  if (dist > k - 1) return null;
-  const from = rng.int(k - dist);
-  const to = from + dist;
-  const answer = weights[from] / weights[to];
-  if (answer > cfg.maxAnswer || answer < (cfg.minAnswer ?? 1)) return null;
+  const q = (heavy: number, light: number): Question => ({
+    heavy,
+    light,
+    answer: weights[heavy] / weights[light],
+    path: Array.from({ length: light - heavy }, (_, j) => heavy + j),
+  });
+  // one question per scale, then questions that need several scales
+  const direct = ratios.map((_, i) => q(i, i + 1));
+  const farPairs: [number, number][] = [];
+  for (let a = 0; a < k; a++) for (let b = a + 2; b < k; b++) farPairs.push([a, b]);
+  const derived = rng
+    .shuffle(farPairs)
+    .map(([a, b]) => q(a, b))
+    .filter((x) => x.answer <= cfg.maxAnswer)
+    .slice(0, cfg.derived)
+    .sort((x, y) => x.path.length - y.path.length || y.heavy - x.heavy);
+  if (derived.length < cfg.derived) return null;
+  const questions = [...direct, ...derived];
+  if (questions.some((x) => x.answer > cfg.maxAnswer)) return null;
 
-  if (cfg.shuffleClues) rng.shuffle(clues);
-  const path = clues.map((c, idx) => (c.pair >= from && c.pair < to ? idx : -1)).filter((i) => i >= 0);
-  const key =
-    clues.map((c) => `${c.scale.left.count}x${c.scale.left.item}=${c.scale.right.count}x${c.scale.right.item}`).join(';') +
-    `|${from}>${to}`;
-  return { weights, clues: clues.map((c) => c.scale), question: { left: { item: from, count: 1 }, ask: to }, answer, path, key };
+  const key = clues.map((c) => `${c.left.count}x${c.left.item}=${c.right.count}x${c.right.item}`).join(';');
+  return { weights, clues, questions, key };
 }
 
 export function generateBalance(
@@ -55,6 +63,3 @@ export function generateBalance(
   if (fallback) return fallback;
   throw new Error(`Could not generate a balance puzzle for ${JSON.stringify(cfg)}`);
 }
-
-/** Total weight of a pan. */
-export const panWeight = (weights: number[], item: number, count: number) => weights[item] * count;
