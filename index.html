@@ -20,17 +20,10 @@
       }
       #app { position: fixed; inset: 0; }
       #app canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-      #rotate-hint {
-        display: none; position: fixed; inset: 0; z-index: 10;
-        background: #bfe6a0; color: #3d6b2a; font-size: 28px; font-weight: 800;
-        align-items: center; justify-content: center; text-align: center; padding: 24px;
-      }
-      @media (orientation: portrait) and (max-width: 900px) { #rotate-hint { display: flex; } }
     </style>
   </head>
   <body>
     <div id="app"></div>
-    <div id="rotate-hint">🔄<br />Xoay ngang máy để chơi nhé!</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

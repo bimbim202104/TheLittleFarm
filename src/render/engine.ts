@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { Tweens } from './tween';
 import { circle, dispose, roundedRect } from './shapes';
 
-/** Artboard from the design brief: iPad landscape 1024×768. World origin is the centre, y up. */
+/**
+ * Artboard from the design brief: iPad landscape 1024×768, or 768×1024 when the
+ * device is held upright. World origin is the centre, y up.
+ */
 export const ART_W = 1024;
 export const ART_H = 768;
 
@@ -20,6 +23,8 @@ export interface Screen {
   pointerMove?(p: Vec2, e: PointerEvent): void;
   pointerUp?(p: Vec2, e: PointerEvent): void;
   pointerCancel?(e: PointerEvent): void;
+  /** Called when the device turns between landscape and portrait. */
+  relayout?(): void;
 }
 
 export class Engine {
@@ -30,6 +35,8 @@ export class Engine {
   private screen: Screen | null = null;
   private last = performance.now();
   private onFirstInput: (() => void)[] = [];
+  /** true when the screen is taller than wide: screens use their portrait layout */
+  portrait = false;
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -84,6 +91,7 @@ export class Engine {
     this.screen = next;
     this.scene.add(next.root);
     next.enter?.();
+    next.relayout?.();
   }
 
   /** Letterbox: the 1024×768 artboard always fits; extra space shows more background. */
@@ -91,11 +99,17 @@ export class Engine {
     const w = this.host.clientWidth || window.innerWidth;
     const h = this.host.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
-    const scale = Math.min(w / ART_W, h / ART_H);
+    const portrait = h > w;
+    const [artW, artH] = portrait ? [ART_H, ART_W] : [ART_W, ART_H];
+    const scale = Math.min(w / artW, h / artH);
     const halfW = w / scale / 2;
     const halfH = h / scale / 2;
     Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
     this.camera.updateProjectionMatrix();
+    if (portrait !== this.portrait) {
+      this.portrait = portrait;
+      this.screen?.relayout?.();
+    }
   }
 
   toWorld(e: { clientX: number; clientY: number }): Vec2 {

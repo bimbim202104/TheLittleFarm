@@ -1,7 +1,7 @@
 # The Little Farm 🌻
 
 Game giáo dục cho trẻ 5–10 tuổi: rèn tư duy logic qua các trò chơi trong một nông trại nhỏ.
-Chạy **trực tiếp trên trình duyệt** (ưu tiên iPad nằm ngang), không cần cài đặt. Công nghệ: **three.js + TypeScript + Vite**.
+Chạy **trực tiếp trên trình duyệt**, không cần cài đặt, trên iPad cầm ngang hay cầm dọc đều được (bố cục tự đổi khi xoay máy). Công nghệ: **three.js + TypeScript + Vite**.
 
 Giai đoạn hiện tại: **Picture Sudoku** (Sudoku bằng hình).
 
@@ -49,7 +49,7 @@ src/
     session.ts       trạng thái 1 lượt chơi: 3 lần thử, đúng/sai/thua
     view/SudokuScreen.ts   ── phần hiển thị three.js, kéo thả, hiệu ứng ──
   systems/         rewardManager.ts (giỏ / kho đồ), levelManager.ts (chọn đề, chống lặp, tiến trình), sfx.ts
-  render/          engine.ts (camera 1024×768 co giãn, pointer events), shapes.ts, tween.ts, ui.ts
+  render/          engine.ts (camera 1024×768 / 768×1024 co giãn theo chiều máy, pointer events), shapes.ts, tween.ts, ui.ts
   data/            levels.ts (cấu hình cấp độ), symbolSets.ts (bộ hình: trái cây, rau củ, con vật)
   scenes/          MenuScreen.ts
 src/assets/        hình SVG, được nhúng vào bản build (thay bằng artwork riêng bất cứ lúc nào)
@@ -65,7 +65,7 @@ Nguyên tắc:
 3. **Phần thưởng tách khỏi trò chơi.** Sudoku chỉ phát sự kiện `puzzle:solved` / `puzzle:failed`;
    `RewardManager` quyết định cộng/trừ và lưu giỏ. Sau này coin, hạt giống, kho đồ nông trại nối vào đây.
 4. **Ưu tiên iPad.** Pointer Events (chuột, cảm ứng, bút), hình được nhấc lên trên ngón tay khi kéo,
-   vùng chạm rộng, chặn zoom/cuộn trang, nhắc xoay ngang khi cầm dọc.
+   vùng chạm rộng, chặn zoom/cuộn trang. Có 2 bố cục: ngang 1024×768 và dọc 768×1024, tự đổi khi xoay máy.
 
 ### Thêm mini-game mới (vd. Cân thăng bằng)
 

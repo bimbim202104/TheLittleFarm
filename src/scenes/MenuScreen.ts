@@ -28,36 +28,32 @@ export class MenuScreen implements Screen {
   private cards: { level: LevelDef; group: THREE.Group }[] = [];
   private basket!: BasketHud;
   private busy = false;
+  private flower!: THREE.Mesh;
+  private title!: THREE.Mesh;
+  private sub!: THREE.Mesh;
+  private credit!: THREE.Mesh;
 
   constructor(private deps: MenuDeps) {}
 
   enter() {
     const { engine, bus, rewards, levels } = this.deps;
-    const flower = picture(UI_IMAGES.sunflower, 84);
-    flower.position.set(-300, 300, 0);
-    const title = text('The Little Farm', { size: 64, color: '#ffffff', stroke: '#5d8a2f', strokeWidth: 14 });
-    title.position.set(0, 305, 0);
-    const sub = text('Sudoku hình – Tìm hình còn thiếu', { size: 28, color: '#3e6b23', weight: 800 });
-    sub.position.set(0, 240, 0);
-    this.root.add(flower, title, sub);
+    this.flower = picture(UI_IMAGES.sunflower, 84);
+    this.title = text('The Little Farm', { size: 64, color: '#ffffff', stroke: '#5d8a2f', strokeWidth: 14 });
+    this.sub = text('Sudoku hình – Tìm hình còn thiếu', { size: 28, color: '#3e6b23', weight: 800 });
+    this.root.add(this.flower, this.title, this.sub);
 
     this.basket = new BasketHud(engine.tweens, bus, rewards.total, this);
-    this.basket.root.position.set(420, 300, 0);
-    this.basket.root.scale.setScalar(0.7);
     this.root.add(this.basket.root);
 
-    const list = levels.levels;
-    const gap = CARD_W + 26;
-    list.forEach((level, i) => {
+    for (const level of levels.levels) {
       const g = this.buildCard(level);
-      g.position.set((i - (list.length - 1) / 2) * gap, -20, 0);
       this.root.add(g);
       this.cards.push({ level, group: g });
-    });
+    }
 
-    const credit = text('Hình minh hoạ tạm: Twemoji © Twitter/X & contributors, CC-BY 4.0', { size: 14, color: '#4f7a35', weight: 600 });
-    credit.position.set(0, -360, 0);
-    this.root.add(credit);
+    this.credit = text('Hình minh hoạ tạm: Twemoji © Twitter/X & contributors, CC-BY 4.0', { size: 14, color: '#4f7a35', weight: 600 });
+    this.root.add(this.credit);
+    this.relayout();
 
     // entrance
     this.cards.forEach((c, i) => {
@@ -68,6 +64,37 @@ export class MenuScreen implements Screen {
 
   exit() {
     this.basket.destroy();
+  }
+
+  /** Landscape: one row of cards. Portrait: a 2-column grid. */
+  relayout() {
+    if (!this.title) return;
+    const portrait = this.deps.engine.portrait;
+    if (portrait) {
+      this.flower.position.set(-300, 425, 0);
+      this.title.position.set(0, 425, 0);
+      this.sub.position.set(0, 358, 0);
+      this.basket.root.position.set(312, 440, 0);
+      this.basket.root.scale.setScalar(0.52);
+      this.credit.position.set(0, -480, 0);
+    } else {
+      this.flower.position.set(-300, 300, 0);
+      this.title.position.set(0, 305, 0);
+      this.sub.position.set(0, 240, 0);
+      this.basket.root.position.set(420, 300, 0);
+      this.basket.root.scale.setScalar(0.7);
+      this.credit.position.set(0, -360, 0);
+    }
+    const n = this.cards.length;
+    const cols = portrait ? 2 : n;
+    const rows = Math.ceil(n / cols);
+    this.cards.forEach((c, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = (col - (cols - 1) / 2) * (CARD_W + 30);
+      const y = portrait ? 120 - (row - (rows - 1) / 2) * (CARD_H + 34) - 155 : -20;
+      c.group.position.set(x, y, 0);
+    });
   }
 
   private buildCard(level: LevelDef): THREE.Group {

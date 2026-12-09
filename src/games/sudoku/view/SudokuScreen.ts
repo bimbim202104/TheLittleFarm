@@ -21,14 +21,45 @@ export interface SudokuDeps {
   onHome: () => void;
 }
 
-/* ---------- layout (1024×768 artboard, origin at centre) ---------- */
-const BOARD_X = -120;
-const BOARD_Y = 45;
-const TRAY_Y = -295;
+/* ---------- layouts (origin at centre, y up) ---------- */
+interface Layout {
+  board: Vec2;
+  title: Vec2;
+  home: Vec2;
+  /** tray row: centre x and y */
+  tray: Vec2;
+  check: Vec2;
+  attempts: Vec2;
+  basket: Vec2;
+  basketScale: number;
+}
+
 const TRAY_CARD = 124;
-const CHECK_POS = new THREE.Vector2(385, -280);
 const CHECK_R = 66;
-const BASKET_POS = new THREE.Vector2(385, 110);
+
+/** iPad held sideways: 1024×768 – board left, basket and ✓ on the right. */
+const LANDSCAPE: Layout = {
+  board: { x: -120, y: 45 },
+  title: { x: -120, y: 330 },
+  home: { x: -455, y: 320 },
+  tray: { x: -120, y: -295 },
+  check: { x: 385, y: -280 },
+  attempts: { x: 385, y: -168 },
+  basket: { x: 385, y: 110 },
+  basketScale: 1,
+};
+
+/** iPad / phone held upright: 768×1024 – everything stacked in one column. */
+const PORTRAIT: Layout = {
+  board: { x: 0, y: 118 },
+  title: { x: 0, y: 450 },
+  home: { x: -320, y: 445 },
+  tray: { x: 0, y: -232 },
+  check: { x: 0, y: -428 },
+  attempts: { x: 0, y: -334 },
+  basket: { x: 292, y: 430 },
+  basketScale: 0.68,
+};
 
 const COLORS = {
   boardBorder: 0x8d6e63,
@@ -93,6 +124,8 @@ export class SudokuScreen implements Screen {
   private checkFill!: THREE.Mesh;
   private attemptDots: THREE.Mesh[] = [];
   private homeBtn!: THREE.Group;
+  private title!: THREE.Mesh;
+  private attemptsGroup = new THREE.Group();
   private basket!: BasketHud;
   private drag: DragState | null = null;
   private selected: TrayItem | null = null;
@@ -110,22 +143,41 @@ export class SudokuScreen implements Screen {
     const { engine, bus, rewards } = this.deps;
 
     this.homeBtn = iconButton(UI_IMAGES.home, 38);
-    this.homeBtn.position.set(-455, 320, 0);
-
-    const title = text(this.level.title, { size: 36, color: '#3e6b23', stroke: '#ffffff', strokeWidth: 8 });
-    title.position.set(BOARD_X, 330, 0);
+    this.title = text(this.level.title, { size: 36, color: '#3e6b23', stroke: '#ffffff', strokeWidth: 8 });
 
     this.buildCheckButton();
     this.buildAttempts();
 
     this.basket = new BasketHud(engine.tweens, bus, rewards.total, this);
-    this.basket.root.position.set(BASKET_POS.x, BASKET_POS.y, 0);
-
-    this.boardRoot.position.set(BOARD_X, BOARD_Y, 0);
     this.boardRoot.add(this.boardShake);
 
-    this.root.add(this.homeBtn, title, this.basket.root, this.boardRoot, this.trayRoot, this.checkBtn, this.fxLayer, this.dragLayer);
+    this.root.add(this.homeBtn, this.title, this.basket.root, this.boardRoot, this.trayRoot, this.checkBtn, this.fxLayer, this.dragLayer);
+    this.relayout();
     void this.startRound(true);
+  }
+
+  private get L(): Layout {
+    return this.deps.engine.portrait ? PORTRAIT : LANDSCAPE;
+  }
+
+  /** Place everything for the current orientation (also called when the device turns). */
+  relayout() {
+    if (!this.homeBtn) return;
+    const L = this.L;
+    this.homeBtn.position.set(L.home.x, L.home.y, 0);
+    this.title.position.set(L.title.x, L.title.y, 0);
+    this.basket.root.position.set(L.basket.x, L.basket.y, 0);
+    this.basket.root.scale.setScalar(L.basketScale);
+    this.boardRoot.position.set(L.board.x, L.board.y, 0);
+    this.checkBtn.position.set(L.check.x, L.check.y, 0);
+    this.attemptsGroup.position.set(L.attempts.x, L.attempts.y, 0);
+    this.layoutTray();
+  }
+
+  private layoutTray() {
+    const n = this.tray.length;
+    const gap = TRAY_CARD + 28;
+    this.tray.forEach((t, i) => t.group.position.set(this.L.tray.x + (i - (n - 1) / 2) * gap, this.L.tray.y, 0));
   }
 
   exit() {
@@ -140,7 +192,8 @@ export class SudokuScreen implements Screen {
     // pulse highlighted lines
     this.lineLayer.children.forEach((o) => setOpacity(o, 0.55 + 0.35 * Math.sin(this.time * 5)));
     // selected tray item bobs
-    this.tray.forEach((t) => (t.group.position.y = t === this.selected ? TRAY_Y + 14 + 4 * Math.sin(this.time * 6) : TRAY_Y));
+    const ty = this.L.tray.y;
+    this.tray.forEach((t) => (t.group.position.y = t === this.selected ? ty + 14 + 4 * Math.sin(this.time * 6) : ty));
   }
 
   /* ================================================================ */
@@ -153,7 +206,7 @@ export class SudokuScreen implements Screen {
       await this.deps.engine.tweens.run(
         0.35,
         (k) => {
-          this.boardRoot.position.x = BOARD_X - k * 900;
+          this.boardRoot.position.x = this.L.board.x - k * 900;
           setOpacity(this.trayRoot, 1 - k);
         },
         { ease: Ease.inQuad, owner: this },
@@ -167,18 +220,18 @@ export class SudokuScreen implements Screen {
     this.updateAttempts();
     this.updateCheck();
 
-    this.boardRoot.position.x = BOARD_X + (first ? 0 : 900);
+    this.boardRoot.position.x = this.L.board.x + (first ? 0 : 900);
     await this.deps.engine.tweens.run(
       first ? 0.45 : 0.5,
       (k) => {
         if (first) this.boardRoot.scale.setScalar(0.85 + 0.15 * k);
-        else this.boardRoot.position.x = BOARD_X + (1 - k) * 900;
+        else this.boardRoot.position.x = this.L.board.x + (1 - k) * 900;
         setOpacity(this.trayRoot, k);
         if (first) setOpacity(this.boardRoot, k);
       },
       { ease: Ease.outBack, owner: this },
     );
-    this.boardRoot.position.x = BOARD_X;
+    this.boardRoot.position.x = this.L.board.x;
     this.boardRoot.scale.setScalar(1);
     this.busy = false;
   }
@@ -235,17 +288,15 @@ export class SudokuScreen implements Screen {
 
   private buildTray() {
     const { symbols } = this.round;
-    const n = symbols.length;
-    const gap = TRAY_CARD + 28;
     symbols.forEach((sym, i) => {
       const g = new THREE.Group();
       const card = panel(TRAY_CARD, TRAY_CARD, 24, 0xffffff, COLORS.trayBorder, 7);
       const border = card.getObjectByName('border') as THREE.Mesh;
       g.add(card, picture(sym.image, TRAY_CARD * 0.78));
-      g.position.set(BOARD_X + (i - (n - 1) / 2) * gap, TRAY_Y, 0);
       this.trayRoot.add(g);
       this.tray.push({ symbol: i, group: g, border });
     });
+    this.layoutTray();
   }
 
   private buildCheckButton() {
@@ -256,18 +307,16 @@ export class SudokuScreen implements Screen {
     const tick = text('✓', { size: 86, color: '#ffffff', weight: 900 });
     tick.position.y = 4;
     this.checkBtn.add(shadow, ring, this.checkFill, tick);
-    this.checkBtn.position.set(CHECK_POS.x, CHECK_POS.y, 0);
   }
 
   private buildAttempts() {
-    const g = new THREE.Group();
+    const g = this.attemptsGroup;
     for (let i = 0; i < this.level.maxAttempts; i++) {
       const dot = circle(13, 0x66bb6a);
       dot.position.set((i - (this.level.maxAttempts - 1) / 2) * 38, 0, 0);
       g.add(circle(17, 0xffffff).translateX(dot.position.x), dot);
       this.attemptDots.push(dot);
     }
-    g.position.set(CHECK_POS.x, CHECK_POS.y + CHECK_R + 46, 0);
     this.root.add(g);
   }
 
@@ -664,8 +713,9 @@ export class SudokuScreen implements Screen {
   }
 
   private async banner(msg: string, color: string) {
-    const t = text(msg, { size: 64, color: '#ffffff', stroke: color, strokeWidth: 14, maxWidth: 820 });
-    t.position.set(BOARD_X + 60, BOARD_Y, 0);
+    const t = text(msg, { size: 64, color: '#ffffff', stroke: color, strokeWidth: 14, maxWidth: this.deps.engine.portrait ? 680 : 820 });
+    const L = this.L;
+    t.position.set(this.deps.engine.portrait ? 0 : L.board.x + 60, L.board.y, 0);
     this.fxLayer.add(t);
     const base = t.scale.x;
     await this.deps.engine.tweens.run(0.45, (k) => t.scale.setScalar(base * k), { ease: Ease.outBack, owner: this });
